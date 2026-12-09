@@ -3,14 +3,18 @@
 import { useDashboardSocket } from "@/components/dashboard/DashboardSocketProvider";
 
 const colors = {
-  online: "border-teal-200/20 bg-teal-200/10 text-teal-200",
-  offline: "border-rose-200/20 bg-rose-200/10 text-rose-200",
-  pending: "border-amber-200/20 bg-amber-200/10 text-amber-200",
+  online: "border-success/20 bg-success/10 text-success",
+  offline: "border-danger/20 bg-danger/10 text-danger",
+  pending: "border-warning/20 bg-warning/10 text-warning",
 };
+
+export function getServerStatus(savedStatus, statusUpdatedAt, live) {
+  return live && (!statusUpdatedAt || live.statusUpdatedAt >= statusUpdatedAt) ? live.status : savedStatus;
+}
 
 export default function ServerStatus({ status: savedStatus, serverId, statusUpdatedAt }) {
   const live = useDashboardSocket()?.statusesByServer[serverId];
-  const status = live && (!statusUpdatedAt || live.statusUpdatedAt >= statusUpdatedAt) ? live.status : savedStatus;
+  const status = getServerStatus(savedStatus, statusUpdatedAt, live);
   const color = colors[status] ?? colors.pending;
 
   return (

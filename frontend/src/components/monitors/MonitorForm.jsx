@@ -44,8 +44,8 @@ export default function MonitorForm({ monitor, close }) {
       <label className="field">Endpoint URL
         <input name="url" type="url" maxLength={2048} value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://example.com/health" required />
       </label>
-      {confirmUrl && <label className="flex items-start gap-2 text-sm text-slate-300">
-        <input type="checkbox" name="authorized" className="mt-1 accent-teal-300" required />
+      {confirmUrl && <label className="flex items-start gap-2 text-sm text-muted">
+        <input type="checkbox" name="authorized" className="mt-1 accent-brand" required />
         I have permission to monitor this endpoint.
       </label>}
       <div className="grid gap-4 sm:grid-cols-2">
@@ -59,11 +59,11 @@ export default function MonitorForm({ monitor, close }) {
       <label className="field">Expected HTTP status
         <input name="expectedStatus" type="number" min={200} max={599} defaultValue={monitor?.expectedStatus ?? ""} placeholder="Any 2xx response" />
       </label>
-      <label className="flex items-center gap-2 text-sm text-slate-300">
-        <input type="checkbox" name="emailEnabled" className="accent-teal-300" defaultChecked={monitor?.emailEnabled} />
+      <label className="flex items-center gap-2 text-sm text-muted">
+        <input type="checkbox" name="emailEnabled" className="accent-brand" defaultChecked={monitor?.emailEnabled} />
         Email me when the incident opens or resolves
       </label>
-      {error && <p role="alert" className="text-sm text-rose-200">{error}</p>}
+      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       <div className="flex flex-wrap gap-2">
         <button className="action action-primary" disabled={busy}>{busy ? "Saving…" : monitor ? "Save monitor" : "Add monitor"}</button>
         {close && <button type="button" className="action action-secondary" disabled={busy} onClick={close}>Cancel</button>}

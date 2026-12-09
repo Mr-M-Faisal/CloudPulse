@@ -28,7 +28,7 @@ export default function AlertRuleForm({ servers, rule, close }) {
     }
   }
 
-  const selectStyle = "rounded-lg border border-white/15 bg-slate-950 px-3 py-2.5 text-base text-slate-100";
+  const selectStyle = "rounded-lg border border-line bg-surface px-3 py-2.5 text-base text-ink";
 
   return (
     <form method="post" onSubmit={submit} className="grid gap-4">
@@ -54,11 +54,11 @@ export default function AlertRuleForm({ servers, rule, close }) {
           <input name="consecutiveReadings" type="number" min={1} max={10} defaultValue={rule?.consecutiveReadings ?? 2} required />
         </label>
       </div>
-      <label className="flex items-center gap-2 text-sm text-slate-300">
-        <input type="checkbox" name="emailEnabled" className="accent-teal-300" defaultChecked={rule?.emailEnabled} />
+      <label className="flex items-center gap-2 text-sm text-muted">
+        <input type="checkbox" name="emailEnabled" className="accent-brand" defaultChecked={rule?.emailEnabled} />
         Email me when the incident opens or resolves
       </label>
-      {error && <p role="alert" className="text-sm text-rose-200">{error}</p>}
+      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       <div className="flex flex-wrap gap-2">
         <button className="action action-primary" disabled={busy}>{busy ? "Saving…" : rule ? "Save rule" : "Add rule"}</button>
         {close && <button type="button" className="action action-secondary" disabled={busy} onClick={close}>Cancel</button>}

@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowRight, Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { apiErrorMessage } from "@/lib/axios";
@@ -9,6 +10,7 @@ export default function AuthForm({ mode }) {
   const registering = mode === "register";
   const heading = registering ? "Create your account" : "Sign in";
   const [busy, setBusy] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
 
   async function submit(event) {
@@ -28,39 +30,55 @@ export default function AuthForm({ mode }) {
   }
 
   return (
-    <section className="panel p-6 sm:p-8">
-      <h1 className="text-3xl font-semibold tracking-tight">{heading}</h1>
-      <form onSubmit={submit} method="post" className="mt-6 grid gap-4">
+    <section>
+      <h1 className="text-4xl font-bold tracking-[-.055em] sm:text-5xl">{heading}</h1>
+      <p className="mt-3 text-base leading-7 text-muted">
+        {registering ? "Set up your CloudPulse monitoring workspace." : "Access your CloudPulse monitoring workspace."}
+      </p>
+      <form onSubmit={submit} method="post" className="mt-8 grid gap-5">
         {registering && (
           <label className="field">
             Name
-            <input name="name" autoComplete="name" maxLength={100} required />
+            <input placeholder="Your name" name="name" autoComplete="name" maxLength={100} required />
           </label>
         )}
         <label className="field">
           Email
-          <input name="email" type="email" autoComplete="email" maxLength={254} required />
+          <input placeholder="you@example.com" name="email" type="email" autoComplete="email" maxLength={254} required />
         </label>
-        <label className="field">
-          Password
-          <input
-            name="password"
-            type="password"
-            autoComplete={registering ? "new-password" : "current-password"}
-            minLength={registering ? 12 : undefined}
-            aria-describedby={registering ? "password-hint" : undefined}
-            required
-          />
-          {registering && <span id="password-hint" className="text-sm font-normal text-slate-400">Use at least 12 characters and no more than 72 UTF-8 bytes.</span>}
-        </label>
-        {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
-        <button className="action action-primary mt-1" disabled={busy}>
+        <div className="grid gap-1.5">
+          <label className="text-sm font-semibold" htmlFor="auth-password">Password</label>
+          <div className="field relative">
+            <input
+              id="auth-password"
+              name="password"
+              type={showPassword ? "text" : "password"}
+              autoComplete={registering ? "new-password" : "current-password"}
+              minLength={registering ? 12 : undefined}
+              aria-describedby={registering ? "password-hint" : undefined}
+              className="pe-12"
+              required
+            />
+            <button
+              type="button"
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              onClick={() => setShowPassword((shown) => !shown)}
+              className="absolute inset-e-1 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-muted hover:bg-canvas hover:text-brand"
+            >
+              {showPassword ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
+            </button>
+          </div>
+          {registering && <p id="password-hint" className="text-sm text-muted">Use at least 12 characters and no more than 72 UTF-8 bytes.</p>}
+        </div>
+        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+        <button className="action action-primary mt-1 min-h-12" disabled={busy}>
           {busy ? "Please wait…" : registering ? "Create account" : "Sign in"}
+          {!busy && <ArrowRight size={17} aria-hidden="true" />}
         </button>
       </form>
-      <p className="mt-5 text-sm text-slate-300">
+      <p className="mt-5 text-sm text-muted">
         {registering ? "Already have an account? " : "New to CloudPulse? "}
-        <Link className="font-semibold text-teal-300 hover:underline" href={registering ? "/login" : "/register"}>
+        <Link className="font-semibold text-brand hover:underline" href={registering ? "/login" : "/register"}>
           {registering ? "Sign in" : "Create account"}
         </Link>
       </p>

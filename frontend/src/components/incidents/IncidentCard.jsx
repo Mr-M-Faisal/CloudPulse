@@ -13,22 +13,22 @@ export default function IncidentCard({ incident }) {
     <article className="panel grid gap-4 p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-sm text-slate-400">{label[incident.sourceType]}</p>
+          <p className="text-sm text-muted">{label[incident.sourceType]}</p>
           <h2 className="mt-1 text-xl font-semibold wrap-anywhere">{incident.title}</h2>
         </div>
-        <span className={`rounded-md bg-white/5 px-2 py-1 text-sm ${resolved ? "text-teal-300" : "text-rose-300"}`}>
+        <span className={`rounded-md bg-canvas px-2 py-1 text-sm ${resolved ? "text-brand" : "text-danger"}`}>
           {resolved ? "Resolved" : "Open"}
         </span>
       </div>
-      <p className="text-sm text-slate-300">{incident.detail}</p>
-      {incident.resolution && <p className="text-sm text-teal-200">{incident.resolution}</p>}
+      <p className="text-sm text-muted">{incident.detail}</p>
+      {incident.resolution && <p className="text-sm text-success">{incident.resolution}</p>}
       <dl className="grid gap-3 text-sm sm:grid-cols-3">
-        <div><dt className="text-slate-400">Opened</dt><dd><IncidentTime value={incident.openedAt} /></dd></div>
-        {incident.resolvedAt && <div><dt className="text-slate-400">Resolved</dt><dd><IncidentTime value={incident.resolvedAt} /></dd></div>}
-        {incident.acknowledgedAt && <div><dt className="text-slate-400">Acknowledged</dt><dd><IncidentTime value={incident.acknowledgedAt} /></dd></div>}
+        <div><dt className="text-muted">Opened</dt><dd><IncidentTime value={incident.openedAt} /></dd></div>
+        {incident.resolvedAt && <div><dt className="text-muted">Resolved</dt><dd><IncidentTime value={incident.resolvedAt} /></dd></div>}
+        {incident.acknowledgedAt && <div><dt className="text-muted">Acknowledged</dt><dd><IncidentTime value={incident.acknowledgedAt} /></dd></div>}
       </dl>
       {(incident.emailStatus.opened || incident.emailStatus.resolved) && (
-        <p className="text-sm text-slate-400">
+        <p className="text-sm text-muted">
           Email{incident.emailStatus.opened && ` · Opened: ${incident.emailStatus.opened}`}
           {incident.emailStatus.resolved && ` · Recovery: ${incident.emailStatus.resolved}`}
         </p>

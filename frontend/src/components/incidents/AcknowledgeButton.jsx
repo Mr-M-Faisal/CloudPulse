@@ -9,7 +9,7 @@ export default function AcknowledgeButton({ id }) {
     <div>
       <button type="button" className="action action-secondary" disabled={busy}
         onClick={() => run(() => acknowledgeIncident(id))}>Acknowledge</button>
-      {error && <p role="alert" className="mt-2 text-sm text-rose-200">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
     </div>
   );
 }

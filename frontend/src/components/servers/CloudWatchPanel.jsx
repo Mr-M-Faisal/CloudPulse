@@ -5,7 +5,7 @@ import MetricChart from "@/components/charts/MetricChart";
 import { api, apiErrorMessage } from "@/lib/axios";
 import { formatPercent } from "@/utils/metricFormat";
 
-const series = [{ key: "cpuUsage", label: "EC2 CPU", color: "#fcd34d" }];
+const series = [{ key: "cpuUsage", label: "EC2 CPU", color: "#ffbf80" }];
 
 export default function CloudWatchPanel({ serverId }) {
   const [points, setPoints] = useState(null);
@@ -33,7 +33,7 @@ export default function CloudWatchPanel({ serverId }) {
           {busy ? "Loading…" : points ? "Refresh CloudWatch" : "Load last 6 hours"}
         </button>
       </div>
-      {error && <p role="alert" className="text-sm text-rose-200">{error}</p>}
+      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       {points && <MetricChart title="EC2 CPU utilization" data={points} range="6h" series={series} formatValue={formatPercent} percentage />}
     </section>
   );

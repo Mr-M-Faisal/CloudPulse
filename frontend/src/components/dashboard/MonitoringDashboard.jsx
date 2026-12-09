@@ -20,32 +20,32 @@ const ranges = [
 const chartDefinitions = [
   {
     title: "CPU utilization",
-    series: [{ key: "cpuUsage", label: "CPU", color: "#5eead4" }],
+    series: [{ key: "cpuUsage", label: "CPU", color: "#aa94ff" }],
     formatValue: formatPercent,
     percentage: true,
   },
   {
     title: "Memory utilization",
-    series: [{ key: "memoryUsage", label: "Memory", color: "#7dd3fc" }],
+    series: [{ key: "memoryUsage", label: "Memory", color: "#6de5e7" }],
     formatValue: formatPercent,
     percentage: true,
   },
   {
     title: "Disk utilization",
-    series: [{ key: "diskUsage", label: "Disk", color: "#fcd34d" }],
+    series: [{ key: "diskUsage", label: "Disk", color: "#ffbf80" }],
     formatValue: formatPercent,
     percentage: true,
   },
   {
     title: "System uptime",
-    series: [{ key: "uptimeSeconds", label: "Uptime", color: "#c4b5fd" }],
+    series: [{ key: "uptimeSeconds", label: "Uptime", color: "#b3a2fb" }],
     formatValue: formatDuration,
   },
   {
     title: "Network throughput",
     series: [
-      { key: "receiveRate", label: "Received", color: "#5eead4" },
-      { key: "transmitRate", label: "Sent", color: "#93c5fd" },
+      { key: "receiveRate", label: "Received", color: "#aa94ff" },
+      { key: "transmitRate", label: "Sent", color: "#6de5e7" },
     ],
     formatValue: formatByteRate,
     emptyMessage: "Throughput appears after two consecutive intervals report network counters.",
@@ -61,7 +61,7 @@ const statusLabel = {
 };
 
 function LiveStatus({ status }) {
-  const style = status === "live" ? "text-teal-300 bg-teal-300/10" : "text-slate-300 bg-white/5";
+  const style = status === "live" ? "text-success bg-success/10" : "text-muted bg-canvas";
   return (
     <div role="status" className={`inline-flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm font-medium ${style}`}>
       <Radio size={15} aria-hidden="true" />
@@ -71,7 +71,7 @@ function LiveStatus({ status }) {
   );
 }
 
-export default function MonitoringDashboard({ serverId }) {
+export default function MonitoringDashboard({ serverId, children }) {
   const [range, setRange] = useState("1h");
   const { status, connectionCount, readingsByServer } = useDashboardSocket();
   const live = readingsByServer[serverId];
@@ -84,24 +84,27 @@ export default function MonitoringDashboard({ serverId }) {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h2 id="telemetry-heading" className="text-2xl font-semibold tracking-tight">Telemetry</h2>
-          <p className="mt-1 text-sm text-slate-400">
+          <p className="mt-1 text-sm text-muted">
             {latest ? <>Latest sample <time dateTime={latest.timestamp}>{formatMetricTime(latest.timestamp)}</time></> : "Awaiting the latest sample"}
           </p>
         </div>
-        <LiveStatus status={status} />
+        <div className="flex min-w-0 flex-wrap items-center gap-3">
+          {children}
+          <LiveStatus status={status} />
+        </div>
       </div>
       <OverviewCards reading={latest} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
           <h3 className="text-lg font-semibold">Metric history</h3>
-          {data && <span className="text-sm text-slate-400">{data.bucketMinutes}-minute intervals</span>}
+          {data && <span className="text-sm text-muted">{data.bucketMinutes}-minute intervals</span>}
         </div>
         <div className="flex flex-wrap gap-2">
-          <div role="group" aria-label="History range" className="inline-flex flex-wrap gap-1 rounded-lg border border-white/10 bg-slate-950/65 p-1">
+          <div role="group" aria-label="History range" className="inline-flex flex-wrap gap-1 rounded-lg border border-line bg-canvas p-1">
             {ranges.map(({ key, label }) => (
               <button
                 key={key} type="button" aria-pressed={range === key} onClick={() => setRange(key)}
-                className="rounded-md px-2.5 py-1.5 text-sm font-medium text-slate-300 hover:bg-white/10 aria-pressed:bg-teal-300/15 aria-pressed:text-teal-200 focus-visible:outline-2 focus-visible:outline-teal-300"
+                className="rounded-md px-2.5 py-1.5 text-sm font-medium text-muted hover:bg-canvas aria-pressed:bg-brand/10 aria-pressed:text-brand focus-visible:outline-2 focus-visible:outline-accent"
               >
                 {label}
               </button>
@@ -112,14 +115,14 @@ export default function MonitoringDashboard({ serverId }) {
           </button>
         </div>
       </div>
-      {error && <p role="alert" className="rounded-lg border border-rose-300/20 px-4 py-3 text-sm text-rose-200">{error}</p>}
+      {error && <p role="alert" className="rounded-lg border border-danger/20 px-4 py-3 text-sm text-danger">{error}</p>}
       {data ? (
         <div className="grid min-w-0 gap-4 lg:grid-cols-2">
           {chartDefinitions.map(({ title, ...chart }) => (
             <MetricChart key={title} title={title} data={chartSeries} range={range} {...chart} />
           ))}
         </div>
-      ) : !error && <p role="status" className="panel p-5 text-slate-300">Loading metric history…</p>}
+      ) : !error && <p role="status" className="panel p-5 text-muted">Loading metric history…</p>}
     </section>
   );
 }

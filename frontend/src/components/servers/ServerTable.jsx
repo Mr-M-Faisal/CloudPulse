@@ -1,27 +1,33 @@
+import { ArrowUpRight, Server } from "lucide-react";
 import Link from "next/link";
 import ServerStatus from "./ServerStatus";
 
-export default function ServerTable({ servers }) {
+export default function ServerTable({ servers, className = "mt-7" }) {
   return (
-    <div className="panel mt-7 overflow-x-auto">
-      <table className="w-full min-w-md text-left text-sm">
-        <thead className="border-b border-white/10 text-slate-300">
+    <div className={`panel overflow-x-auto ${className}`}>
+      <table className="w-full table-fixed text-left text-sm">
+        <thead className="border-b border-line bg-canvas/75 text-xs text-muted">
           <tr>
-            <th scope="col" className="px-4 py-3 sm:px-6">Server</th>
-            <th scope="col" className="px-4 py-3 sm:px-6">Hostname</th>
-            <th scope="col" className="px-4 py-3 sm:px-6">Status</th>
+            <th scope="col" className="px-3 py-3 font-semibold sm:px-6">Server</th>
+            <th scope="col" className="hidden px-6 py-3 font-semibold sm:table-cell">Hostname</th>
+            <th scope="col" className="w-29 px-2 py-3 font-semibold sm:w-40 sm:px-6">Status</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-white/10">
+        <tbody className="divide-y divide-line">
           {servers.map((server) => (
-            <tr key={server.id}>
-              <th scope="row" className="max-w-56 px-4 py-4 font-medium wrap-anywhere sm:px-6">
-                <Link href={`/servers/${server.id}`} className="text-teal-300 hover:underline">
-                  {server.name}
+            <tr key={server.id} className="transition-colors hover:bg-canvas/50">
+              <th scope="row" className="px-3 py-3.5 font-semibold wrap-anywhere sm:px-6">
+                <Link href={`/servers/${server.id}`} className="flex w-fit items-center gap-2 rounded text-ink hover:text-brand">
+                  <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand/9 text-brand"><Server size={15} aria-hidden="true" /></span>
+                  <span className="min-w-0">
+                    {server.name}
+                    <span className="block font-mono text-xs font-normal text-muted sm:hidden">{server.hostname}</span>
+                  </span>
+                  <ArrowUpRight size={13} className="hidden shrink-0 text-muted sm:block" aria-hidden="true" />
                 </Link>
               </th>
-              <td className="max-w-64 px-4 py-4 wrap-anywhere text-slate-300 sm:px-6">{server.hostname}</td>
-              <td className="px-4 py-4 sm:px-6">
+              <td className="hidden px-6 py-3.5 font-mono text-xs wrap-anywhere text-muted sm:table-cell">{server.hostname}</td>
+              <td className="px-2 py-3.5 sm:px-6">
                 <ServerStatus status={server.status} serverId={server.id} statusUpdatedAt={server.statusUpdatedAt} />
               </td>
             </tr>

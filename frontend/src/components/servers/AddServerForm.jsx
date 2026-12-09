@@ -40,7 +40,7 @@ export default function AddServerForm() {
     return (
       <div className="panel mt-5 grid gap-4 p-6 sm:p-8">
         <h1 className="text-3xl font-semibold tracking-tight">Server registered</h1>
-        <p className="text-slate-300">Save the agent token securely. CloudPulse shows it only when you register the server.</p>
+        <p className="text-muted">Save the agent token securely. CloudPulse shows it only when you register the server.</p>
         <label className="field">
           Agent token
           <input value={registration.agentToken} className="w-full font-mono" spellCheck={false} readOnly onFocus={(event) => event.target.select()} />
@@ -51,7 +51,7 @@ export default function AddServerForm() {
           </button>
           <Link className="action action-primary" href={`/servers/${registration.server.id}`}>View server</Link>
         </div>
-        {copyStatus && <p role="status" className="text-sm text-slate-300">{copyStatus}</p>}
+        {copyStatus && <p role="status" className="text-sm text-muted">{copyStatus}</p>}
       </div>
     );
   }
@@ -68,7 +68,7 @@ export default function AddServerForm() {
           Hostname or IP address
           <input name="hostname" maxLength={253} autoCapitalize="none" spellCheck={false} placeholder="worker-01.example.com" required />
         </label>
-        {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
+        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
         <button className="action action-primary justify-self-start" disabled={busy}>
           {busy ? "Registering…" : "Register server"}
         </button>

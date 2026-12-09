@@ -18,7 +18,7 @@ export default async function ServerDetailsPage({ params }) {
   return (
     <div className="grid gap-8">
       <section>
-        <Link href="/servers" className="inline-flex items-center gap-2 text-sm text-teal-300 hover:underline">
+        <Link href="/servers" className="inline-flex items-center gap-2 text-sm text-brand hover:underline">
           <ArrowLeft size={16} aria-hidden="true" /> Back to servers
         </Link>
         <div className="panel mt-5 p-6 sm:p-8">
@@ -28,23 +28,23 @@ export default async function ServerDetailsPage({ params }) {
           </div>
           <dl className="mt-6 grid gap-5 text-sm sm:grid-cols-2 lg:grid-cols-4">
             <div>
-              <dt className="text-slate-400">Hostname</dt>
+              <dt className="text-muted">Hostname</dt>
               <dd className="mt-1 wrap-anywhere">{server.hostname}</dd>
             </div>
             <div>
-              <dt className="text-slate-400">Registered</dt>
+              <dt className="text-muted">Registered</dt>
               <dd className="mt-1"><time dateTime={server.createdAt}>{registeredDate.format(new Date(server.createdAt))}</time></dd>
             </div>
             <div>
-              <dt className="text-slate-400">Server ID</dt>
+              <dt className="text-muted">Server ID</dt>
               <dd className="mt-1 font-mono break-all">{server.id}</dd>
             </div>
             <div>
-              <dt className="text-slate-400">Last seen (UTC)</dt>
+              <dt className="text-muted">Last seen (UTC)</dt>
               <dd className="mt-1"><LastSeen serverId={server.id} savedTime={server.lastSeenAt} /></dd>
             </div>
           </dl>
-          <div className="mt-7 border-t border-white/10 pt-5">
+          <div className="mt-7 border-t border-line pt-5">
             <RemoveServerButton id={server.id} />
           </div>
         </div>
