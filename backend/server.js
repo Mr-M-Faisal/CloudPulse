@@ -1,0 +1,56 @@
+import { once } from "node:events";
+import { createServer } from "node:http";
+import { createApp } from "./src/app.js";
+import { connectDatabase, disconnectDatabase } from "./src/config/db.js";
+import { loadEnv } from "./src/config/env.js";
+import { User } from "./src/models/User.js";
+
+async function start() {
+  const env = loadEnv();
+  const app = createApp({
+    frontendUrl: env.FRONTEND_URL,
+    jwtSecret: env.JWT_SECRET,
+    secureCookies: env.NODE_ENV === "production",
+  });
+
+  try {
+    await connectDatabase(env.MONGODB_URI);
+    await User.init();
+  } catch (error) {
+    await disconnectDatabase();
+    throw new Error(`MongoDB initialization failed (${error.name}). Check MONGODB_URI and database availability.`);
+  }
+
+  const server = createServer(app);
+  try {
+    server.listen(env.PORT);
+    await once(server, "listening");
+  } catch (error) {
+    await disconnectDatabase();
+    throw error;
+  }
+
+  console.log(`CloudPulse API listening on port ${env.PORT}.`);
+
+  async function shutdown() {
+    await new Promise((resolve) => server.close(resolve));
+    await disconnectDatabase();
+  }
+
+  function handleShutdown() {
+    process.off("SIGINT", handleShutdown);
+    process.off("SIGTERM", handleShutdown);
+    shutdown().catch(() => {
+      console.error("CloudPulse API failed to shut down cleanly.");
+      process.exitCode = 1;
+    });
+  }
+
+  process.once("SIGINT", handleShutdown);
+  process.once("SIGTERM", handleShutdown);
+}
+
+start().catch((error) => {
+  console.error(error.message);
+  process.exitCode = 1;
+});

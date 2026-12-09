@@ -1,0 +1,33 @@
+import { getUser, loginUser, registerUser } from "../services/authService.js";
+import { generateToken, sessionCookie, sessionSeconds } from "../utils/generateToken.js";
+
+export function createAuthController({ jwtSecret, secureCookies }) {
+  const cookie = { httpOnly: true, secure: secureCookies, sameSite: "lax", path: "/" };
+
+  function sendSession(response, user, status) {
+    const token = generateToken(user.id, jwtSecret);
+    response.cookie(sessionCookie, token, { ...cookie, maxAge: sessionSeconds * 1000 });
+    response.status(status).json({ user });
+  }
+
+  return {
+    async register(request, response) {
+      const user = await registerUser(request.validatedBody);
+      sendSession(response, user, 201);
+    },
+
+    async login(request, response) {
+      const user = await loginUser(request.validatedBody);
+      sendSession(response, user, 200);
+    },
+
+    async currentUser(request, response) {
+      const user = await getUser(request.userId);
+      response.json({ user });
+    },
+
+    logout(_request, response) {
+      response.clearCookie(sessionCookie, cookie).status(204).end();
+    },
+  };
+}

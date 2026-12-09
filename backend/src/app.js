@@ -1,0 +1,35 @@
+import cors from "cors";
+import express from "express";
+import { errorMiddleware, HttpError } from "./middleware/errorMiddleware.js";
+import { createAuthRoutes } from "./routes/authRoutes.js";
+import healthRoutes from "./routes/healthRoutes.js";
+import { createServerRoutes } from "./routes/serverRoutes.js";
+
+export function createApp({ frontendUrl, jwtSecret, secureCookies }) {
+  const app = express();
+  const origin = new URL(frontendUrl).origin;
+
+  app.disable("x-powered-by");
+  app.use(cors({ origin }));
+  app.use("/api/v1/health", healthRoutes);
+  app.use("/api/v1", (request, response, next) => {
+    response.set("Cache-Control", "private, no-store");
+    const requestOrigin = request.get("origin");
+    const fetchSite = request.get("sec-fetch-site");
+    if (!["GET", "HEAD", "OPTIONS"].includes(request.method)) {
+      const foreignOrigin = requestOrigin ? requestOrigin !== origin : fetchSite && fetchSite !== "same-origin";
+      if (foreignOrigin) {
+        throw new HttpError(403, "This request must come from the CloudPulse frontend.");
+      }
+    }
+
+    next();
+  });
+  app.use("/api/v1", express.json({ limit: "16kb" }));
+  app.use("/api/v1/auth", createAuthRoutes({ jwtSecret, secureCookies }));
+  app.use("/api/v1/servers", createServerRoutes(jwtSecret));
+  app.use("/api/v1", (_request, _response, next) => next(new HttpError(404, "Endpoint not found.")));
+  app.use(errorMiddleware);
+
+  return app;
+}
