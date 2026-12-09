@@ -14,6 +14,12 @@ Next.js proxies browser requests under `/api/v1` to Express so the browser and i
 
 MongoDB enforces unique account emails. Server records carry an owner ID and a SHA-256 hash of the agent token. The Express services scope every server read and delete by the authenticated owner. Registration returns the raw token once and marks the server pending setup.
 
+## Phase 3 telemetry
+
+The agent reads system metrics with psutil and posts JSON to Express using a server-specific bearer token. The API verifies the token hash against the server ID, bounds timestamps and readings, and records when the latest new reading arrived. Tokens and their hashes stay out of metric responses.
+
+Metrics use a MongoDB collection with a unique index on server ID and sample timestamp. That index makes retransmission safe, including concurrent retries. A TTL index expires stored readings according to the retention configured when each reading was first accepted. The history endpoint uses the server ownership check and returns newest readings first.
+
 ## Planned monitoring flow
 
-Phase 3 adds agent telemetry ingestion and stores validated metrics in MongoDB. The dashboard will read historical metrics through REST and receive live updates over authenticated Socket.IO connections. Scheduled background jobs will check authorized endpoints, detect offline servers, and evaluate alert rules.
+The dashboard will use REST history and receive live updates over authenticated Socket.IO connections. Scheduled background jobs will check authorized endpoints, detect offline servers, and evaluate alert rules.

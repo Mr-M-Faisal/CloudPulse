@@ -6,12 +6,16 @@ CloudPulse is an infrastructure monitoring and alerting platform. This repositor
 
 - `frontend/` contains the JavaScript Next.js App Router app and a service status page.
 - `backend/` contains the Express API, validated environment configuration, and the Mongoose connection.
-- `agent/` is reserved for the Python Linux agent planned for Phase 3.
+- `agent/` contains the Python monitoring agent for Linux servers.
 - `docker-compose.yml` starts a local MongoDB instance. The frontend and API run separately during development.
 
 ## Phase 2 identity
 
-Create an account, sign in, and open **Servers** to register a Linux server. Save the server ID and its one-time agent token for agent setup. A newly registered server shows **Pending setup**. You can view and remove your own servers. [API documentation](docs/API-Documentation.md)
+Create an account, sign in, and open **Servers** to register a Linux server. Save the server ID and its one-time agent token for agent setup. A newly registered server shows **Pending setup** until the first reading. You can view and remove your own servers. [API documentation](docs/API-Documentation.md)
+
+## Phase 3 telemetry
+
+Set up the [Python agent](agent/README.md) with the server credentials. The API stores authenticated readings in MongoDB and updates the server's last-seen time. Users can retrieve recent readings for their own servers through the API. Set `METRIC_RETENTION_DAYS` in `backend/.env` to change the default 30-day retention for new readings.
 
 ## Run locally
 
@@ -53,9 +57,9 @@ The API starts after its initial database connection succeeds. The health endpoi
 
 The frontend proxies account and server requests to `CLOUDPULSE_API_URL` in `frontend/.env.local`. The default works with the local API. For deployment, set this URL before building the frontend, set the public frontend origin as `FRONTEND_URL` on the API, and serve the frontend over HTTPS. The API marks session cookies `Secure` in production.
 
-## Test Phase 2
+## Test Phases 2 and 3
 
-With a local MongoDB server running, use the following PowerShell commands from the repository root. The integration test creates and removes a uniquely named database.
+With a local MongoDB server running, use the following PowerShell commands from the repository root. The integration tests create and remove uniquely named databases.
 
 ```powershell
 Set-Location backend
@@ -63,4 +67,4 @@ $env:TEST_MONGODB_URI = 'mongodb://127.0.0.1:27017'
 npm.cmd test
 ```
 
-Phase 3 adds the Python agent and telemetry ingestion.
+Run the Python agent tests with `python -m unittest discover -s tests` from `agent/` after installing its requirements.

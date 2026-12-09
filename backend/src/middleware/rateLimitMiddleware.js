@@ -11,3 +11,14 @@ export function authRateLimit() {
     message: { message: "Too many sign-in or registration attempts. Try again later." },
   });
 }
+
+export function agentMetricRateLimit() {
+  return rateLimit({
+    windowMs: 60_000,
+    limit: 30,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    keyGenerator: (request) => request.agent._id.toLowerCase(),
+    message: { message: "Too many metrics for this server. Try again later." },
+  });
+}

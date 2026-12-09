@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import { createApp } from "./src/app.js";
 import { connectDatabase, disconnectDatabase } from "./src/config/db.js";
 import { loadEnv } from "./src/config/env.js";
+import { Metric } from "./src/models/Metric.js";
 import { User } from "./src/models/User.js";
 
 async function start() {
@@ -11,11 +12,13 @@ async function start() {
     frontendUrl: env.FRONTEND_URL,
     jwtSecret: env.JWT_SECRET,
     secureCookies: env.NODE_ENV === "production",
+    metricRetentionDays: env.METRIC_RETENTION_DAYS,
   });
 
   try {
     await connectDatabase(env.MONGODB_URI);
     await User.init();
+    await Metric.init();
   } catch (error) {
     await disconnectDatabase();
     throw new Error(`MongoDB initialization failed (${error.name}). Check MONGODB_URI and database availability.`);

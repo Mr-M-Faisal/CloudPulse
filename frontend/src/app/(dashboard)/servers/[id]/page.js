@@ -6,6 +6,9 @@ import ServerStatus from "@/components/servers/ServerStatus";
 import { readProtectedApi } from "@/lib/serverApi";
 
 const registeredDate = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
+const heartbeatDate = new Intl.DateTimeFormat("en", {
+  dateStyle: "medium", timeStyle: "short", timeZone: "UTC",
+});
 
 export default async function ServerDetailsPage({ params }) {
   const { id } = await params;
@@ -34,6 +37,14 @@ export default async function ServerDetailsPage({ params }) {
           <div>
             <dt className="text-slate-400">Server ID</dt>
             <dd className="mt-1 font-mono break-all">{server.id}</dd>
+          </div>
+          <div>
+            <dt className="text-slate-400">Last seen (UTC)</dt>
+            <dd className="mt-1">
+              {server.lastSeenAt
+                ? <time dateTime={server.lastSeenAt}>{heartbeatDate.format(new Date(server.lastSeenAt))}</time>
+                : "Awaiting first reading"}
+            </dd>
           </div>
         </dl>
         <div className="mt-7 border-t border-white/10 pt-5">

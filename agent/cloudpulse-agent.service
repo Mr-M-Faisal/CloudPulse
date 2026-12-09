@@ -1,0 +1,23 @@
+[Unit]
+Description=CloudPulse monitoring agent
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+WorkingDirectory=/opt/cloudpulse-agent
+EnvironmentFile=/etc/cloudpulse-agent/agent.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/cloudpulse-agent/.venv/bin/python /opt/cloudpulse-agent/agent.py
+Restart=on-failure
+RestartSec=10s
+RestartPreventExitStatus=2 3
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

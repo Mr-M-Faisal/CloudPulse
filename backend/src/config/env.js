@@ -6,6 +6,7 @@ const schema = z.object({
   MONGODB_URI: z.string().regex(/^mongodb(?:\+srv)?:\/\/\S+$/),
   FRONTEND_URL: z.url({ protocol: /^https?$/ }).default("http://localhost:3000"),
   JWT_SECRET: z.string().refine((value) => Buffer.byteLength(value, "utf8") >= 32),
+  METRIC_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
 });
 
 export function loadEnv(source = process.env) {

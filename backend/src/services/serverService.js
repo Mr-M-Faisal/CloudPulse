@@ -9,6 +9,7 @@ function publicServer(server) {
     name: server.name,
     hostname: server.hostname,
     status: server.status,
+    lastSeenAt: server.lastSeenAt,
     createdAt: server.createdAt,
   };
 }

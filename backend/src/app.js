@@ -3,9 +3,10 @@ import express from "express";
 import { errorMiddleware, HttpError } from "./middleware/errorMiddleware.js";
 import { createAuthRoutes } from "./routes/authRoutes.js";
 import healthRoutes from "./routes/healthRoutes.js";
+import { createMetricRoutes } from "./routes/metricRoutes.js";
 import { createServerRoutes } from "./routes/serverRoutes.js";
 
-export function createApp({ frontendUrl, jwtSecret, secureCookies }) {
+export function createApp({ frontendUrl, jwtSecret, secureCookies, metricRetentionDays = 30 }) {
   const app = express();
   const origin = new URL(frontendUrl).origin;
 
@@ -28,6 +29,7 @@ export function createApp({ frontendUrl, jwtSecret, secureCookies }) {
   app.use("/api/v1", express.json({ limit: "16kb" }));
   app.use("/api/v1/auth", createAuthRoutes({ jwtSecret, secureCookies }));
   app.use("/api/v1/servers", createServerRoutes(jwtSecret));
+  app.use("/api/v1/metrics", createMetricRoutes(metricRetentionDays));
   app.use("/api/v1", (_request, _response, next) => next(new HttpError(404, "Endpoint not found.")));
   app.use(errorMiddleware);
 
