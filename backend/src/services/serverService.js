@@ -1,7 +1,9 @@
 import mongoose from "mongoose";
 import { Server } from "../models/Server.js";
+import { AlertRule } from "../models/AlertRule.js";
 import { HttpError } from "../middleware/errorMiddleware.js";
 import { generateAgentToken } from "../utils/generateAgentToken.js";
+import { closeServerIncidents } from "./incidentService.js";
 
 function publicServer(server) {
   return {
@@ -9,6 +11,7 @@ function publicServer(server) {
     name: server.name,
     hostname: server.hostname,
     status: server.status,
+    statusUpdatedAt: server.updatedAt,
     lastSeenAt: server.lastSeenAt,
     createdAt: server.createdAt,
   };
@@ -47,4 +50,6 @@ export async function removeServer(userId, id) {
   if (!deletedCount) {
     throw new HttpError(404, "Server not found.");
   }
+
+  await Promise.all([AlertRule.deleteMany({ serverId: id, owner: userId }), closeServerIncidents(id)]);
 }

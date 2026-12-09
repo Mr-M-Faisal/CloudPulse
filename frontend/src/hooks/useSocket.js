@@ -1,17 +1,21 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { createMetricSocket } from "@/lib/socket";
 import { getSocketTicket } from "@/services/authService";
 
 export function useSocket() {
+  const router = useRouter();
   const [status, setStatus] = useState("connecting");
   const [connectionCount, setConnectionCount] = useState(0);
   const [readingsByServer, setReadingsByServer] = useState({});
+  const [statusesByServer, setStatusesByServer] = useState({});
 
   useEffect(() => {
     const abort = new AbortController();
     let sessionExpired = false;
+    let hasConnected = false;
     let retryTimer;
 
     const socket = createMetricSocket(async (authorize) => {
@@ -39,6 +43,8 @@ export function useSocket() {
       clearTimeout(retryTimer);
       setStatus("live");
       setConnectionCount((count) => count + 1);
+      if (hasConnected) router.refresh();
+      hasConnected = true;
     });
     socket.on("connect_error", () => {
       if (sessionExpired) return;
@@ -62,7 +68,17 @@ export function useSocket() {
           },
         };
       });
+      updateServerStatus({ ...reading, status: "online" });
     });
+    socket.on("server:status", updateServerStatus);
+
+    function updateServerStatus({ serverId, status: nextStatus, statusUpdatedAt }) {
+      setStatusesByServer((previous) => {
+        const current = previous[serverId];
+        if (current && current.statusUpdatedAt > statusUpdatedAt) return previous;
+        return { ...previous, [serverId]: { status: nextStatus, statusUpdatedAt } };
+      });
+    }
 
     socket.connect();
     return () => {
@@ -71,7 +87,7 @@ export function useSocket() {
       socket.removeAllListeners();
       socket.disconnect();
     };
-  }, []);
+  }, [router]);
 
-  return { status, connectionCount, readingsByServer };
+  return { status, connectionCount, readingsByServer, statusesByServer };
 }

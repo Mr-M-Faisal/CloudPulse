@@ -10,5 +10,6 @@ const serverSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 serverSchema.index({ owner: 1, createdAt: -1, _id: -1 });
+serverSchema.index({ status: 1, lastSeenAt: 1 });
 
 export const Server = mongoose.model("Server", serverSchema);

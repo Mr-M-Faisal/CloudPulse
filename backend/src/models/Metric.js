@@ -16,6 +16,7 @@ const metricSchema = new mongoose.Schema({
 }, { versionKey: false });
 
 metricSchema.index({ serverId: 1, timestamp: -1 }, { unique: true });
+metricSchema.index({ serverId: 1, receivedAt: -1, _id: -1 });
 metricSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
 export const Metric = mongoose.model("Metric", metricSchema);

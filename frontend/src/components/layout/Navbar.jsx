@@ -9,6 +9,9 @@ import Brand from "./Brand";
 const sections = [
   { href: "/dashboard", name: "Overview" },
   { href: "/servers", name: "Servers" },
+  { href: "/monitors", name: "Monitors" },
+  { href: "/alerts", name: "Alerts" },
+  { href: "/incidents", name: "Incidents" },
 ];
 
 export default function Navbar({ user }) {
@@ -32,7 +35,7 @@ export default function Navbar({ user }) {
     <header className="border-b border-white/10 py-5">
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
         <Brand />
-        <nav aria-label="Dashboard navigation" className="order-last flex w-full gap-1 sm:order-0 sm:w-auto">
+        <nav aria-label="Dashboard navigation" className="order-last flex w-full flex-wrap gap-1 lg:order-0 lg:w-auto">
           {sections.map(({ href, name }) => {
             const active = pathname === href || pathname.startsWith(`${href}/`);
             return (

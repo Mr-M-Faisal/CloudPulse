@@ -23,7 +23,7 @@ export default async function ServerDetailsPage({ params }) {
         <div className="panel mt-5 p-6 sm:p-8">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <h1 className="min-w-0 text-3xl font-semibold tracking-tight wrap-anywhere">{server.name}</h1>
-            <ServerStatus status={server.status} serverId={server.id} />
+            <ServerStatus status={server.status} serverId={server.id} statusUpdatedAt={server.statusUpdatedAt} />
           </div>
           <dl className="mt-6 grid gap-5 text-sm sm:grid-cols-2 lg:grid-cols-4">
             <div>

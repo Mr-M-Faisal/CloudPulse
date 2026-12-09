@@ -17,6 +17,17 @@ Local base URL is `http://localhost:5000/api/v1`. From the browser, use the fron
 | POST | `/metrics` | Agent bearer token and metrics payload | `201` for a new sample or `200` for a retry |
 | GET | `/servers/:id/metrics` | Session cookie and optional history query | `200`, `{ metrics, nextBefore }` |
 | GET | `/servers/:id/metrics/chart` | Session cookie and optional `range` | `200`, `{ from, to, bucketMinutes, points, latest }` |
+| GET | `/monitors` | Session cookie | `200`, `{ monitors }` |
+| POST | `/monitors` | Session cookie and monitor settings | `201`, `{ monitor }` |
+| PATCH | `/monitors/:id` | Session cookie and changed settings | `200`, `{ monitor }` |
+| GET | `/monitors/:id/checks` | Session cookie | `200`, `{ checks }` with up to 30 recent results |
+| DELETE | `/monitors/:id` | Session cookie | `204` |
+| GET | `/alerts` | Session cookie | `200`, `{ alerts }` |
+| POST | `/alerts` | Session cookie and alert settings | `201`, `{ alert }` |
+| PATCH | `/alerts/:id` | Session cookie and changed settings | `200`, `{ alert }` |
+| DELETE | `/alerts/:id` | Session cookie | `204` |
+| GET | `/incidents` | Session cookie and optional `status` | `200`, `{ incidents }` |
+| PATCH | `/incidents/:id/acknowledge` | Session cookie | `200`, `{ incident }` |
 
 A user contains `id`, `name`, and `email`. Account emails are normalized to lowercase. Passwords must have at least 12 characters and fit within 72 UTF‑8 bytes. The session cookie lasts 12 hours. Sign-out clears it in that browser.
 
@@ -48,3 +59,12 @@ Invalid or mismatched credentials return `401`. A successful submission returns 
 ## Live metrics
 
 Get a ticket through `POST /auth/socket-ticket`, then connect to the API origin with Socket.IO and send `{ ticket }` as handshake authentication. A ticket is valid for 60 seconds. The server emits `metric:updated` with the persisted reading and `lastSeenAt` for a new sample from a server the authenticated user owns. On reconnect, get a new ticket and reload history to catch up.
+
+The server also emits `server:status` with `serverId`, `status`, and `statusUpdatedAt` for an offline or recovery transition.
+
+## Reliability settings
+
+- Monitor creation takes `name`, `url`, and `authorized: true`. A URL change also requires the authorization confirmation. Optional settings include `intervalSeconds` (60–3600, default 60), `failureThreshold` (1–5, default 2), `expectedStatus` (an exact status code or null for any 2xx), `emailEnabled`, and `enabled`. HTTP redirects are evaluated as responses to the original request. Checks record availability, status code, elapsed milliseconds, and a failure reason when present.
+- Alert creation takes `name`, `serverId`, `metric` (`cpuUsage`, `memoryUsage`, or `diskUsage`), and `threshold` (0–100 inclusive). Optional settings include `consecutiveReadings` (1–10, default 2), `emailEnabled`, and `enabled`. The threshold opens an incident when the metric is at or above the configured value for the required consecutive readings. A value below the threshold resolves it.
+- Incident history returns up to 100 results, newest first. The `status` filter accepts `open` or `resolved`. Acknowledgement records when the user reviewed the incident. Its state changes to resolved when its trigger recovers or its configuration is removed or changed.
+- Email can be queued, sending, sent, or failed. With SMTP configured, transient delivery failures retry up to five attempts. Opening mail is processed before recovery mail for the same incident. Incident updates and monitor or rule mutations are scoped to the signed-in owner.

@@ -22,7 +22,7 @@ export default function ServerTable({ servers }) {
               </th>
               <td className="max-w-64 px-4 py-4 wrap-anywhere text-slate-300 sm:px-6">{server.hostname}</td>
               <td className="px-4 py-4 sm:px-6">
-                <ServerStatus status={server.status} serverId={server.id} />
+                <ServerStatus status={server.status} serverId={server.id} statusUpdatedAt={server.statusUpdatedAt} />
               </td>
             </tr>
           ))}

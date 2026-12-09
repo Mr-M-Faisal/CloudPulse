@@ -41,19 +41,20 @@ export async function ingestMetric(agent, { serverId, timestamp, ...readings }, 
     result = { value: saved, lastErrorObject: { updatedExisting: true } };
   }
 
+  const stored = !result.lastErrorObject.updatedExisting;
   const server = await Server.findOneAndUpdate(agent, {
     $max: { lastSeenAt: result.value.receivedAt },
-    $set: { status: "online" },
-  }, { projection: { owner: 1, lastSeenAt: 1 }, returnDocument: "after" }).lean();
+    ...(stored && { $set: { status: "online" } }),
+  }, { projection: { owner: 1, lastSeenAt: 1, updatedAt: 1 }, returnDocument: "after" }).lean();
   if (!server) {
     throw new HttpError(401, "Invalid agent credentials.");
   }
 
   const { _id, expiresAt: _expiry, ...reading } = result.value.toObject();
   return {
-    stored: !result.lastErrorObject.updatedExisting,
+    stored,
     ownerId: server.owner.toString(),
-    reading: { ...reading, lastSeenAt: server.lastSeenAt },
+    reading: { ...reading, lastSeenAt: server.lastSeenAt, statusUpdatedAt: server.updatedAt },
   };
 }
 

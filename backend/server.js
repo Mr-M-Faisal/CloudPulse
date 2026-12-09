@@ -3,9 +3,15 @@ import { createServer } from "node:http";
 import { createApp } from "./src/app.js";
 import { connectDatabase, disconnectDatabase } from "./src/config/db.js";
 import { loadEnv } from "./src/config/env.js";
+import { startJobs } from "./src/jobs/startJobs.js";
+import { AlertRule } from "./src/models/AlertRule.js";
+import { HealthCheck } from "./src/models/HealthCheck.js";
+import { Incident } from "./src/models/Incident.js";
 import { Metric } from "./src/models/Metric.js";
+import { Monitor } from "./src/models/Monitor.js";
+import { Server } from "./src/models/Server.js";
 import { User } from "./src/models/User.js";
-import { emitMetric } from "./src/sockets/metricSocket.js";
+import { emitMetric, emitServerStatus } from "./src/sockets/metricSocket.js";
 import { createSocketServer } from "./src/sockets/socketServer.js";
 
 async function start() {
@@ -20,8 +26,7 @@ async function start() {
 
   try {
     await connectDatabase(env.MONGODB_URI);
-    await User.init();
-    await Metric.init();
+    await Promise.all([User, Server, Metric, Monitor, HealthCheck, AlertRule, Incident].map((model) => model.init()));
   } catch (error) {
     await disconnectDatabase();
     throw new Error(`MongoDB initialization failed (${error.name}). Check MONGODB_URI and database availability.`);
@@ -37,10 +42,11 @@ async function start() {
     throw error;
   }
 
+  const stopJobs = startJobs(env, (updated) => emitServerStatus(io, updated));
   console.log(`CloudPulse API listening on port ${env.PORT}.`);
 
   async function shutdown() {
-    await io.close();
+    await Promise.all([stopJobs(), io.close()]);
     await disconnectDatabase();
   }
 

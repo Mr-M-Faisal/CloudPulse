@@ -28,6 +28,10 @@ The browser requests a 60-second Socket.IO ticket through the same-origin API pr
 
 After the API stores a reading and updates the server heartbeat, it broadcasts the reading to that owner's room. The dashboard updates the latest values from the event and refreshes the chart history. It also reloads history after reconnecting.
 
-## Planned monitoring workflow
+## Phase 5 reliability jobs
 
-Scheduled background jobs will check authorized endpoints, detect offline servers, and evaluate alert rules.
+The API schedules endpoint checks, offline detection, threshold evaluation, and SMTP delivery. Endpoint checks pin their connection to a validated public DNS address and use a single HTTP GET with a bounded timeout. A per-monitor lease limits concurrent probes and the last 30 days of check results are retained.
+
+Threshold evaluation reads new samples in API receipt order and persists its cursor and consecutive breach count. Offline detection uses the latest agent receipt time. Status changes are published only to the server owner's Socket.IO room. Newly registered servers begin offline detection after their first reading.
+
+Each monitor, rule, or offline server can have one open incident at a time. Failed conditions open an incident and recovery resolves it. Incidents retain acknowledgement and resolution timestamps. Notification records are stored inside the incident, so a transition and its email enqueue are written together. The email worker leases each message, sends it through the configured SMTP relay, and records delivery or a retry.

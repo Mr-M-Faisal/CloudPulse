@@ -21,6 +21,16 @@ Set up the [Python agent](agent/README.md) with the server credentials. The API 
 
 Open **Overview** and select a server, or open the server's detail page. Use the history controls to view the last hour, 6 hours, 24 hours, or 7 days of CPU, memory, disk, uptime, and network throughput. The latest readings update over Socket.IO and history reloads after a reconnection.
 
+## Phase 5 monitoring and alerts
+
+- Open **Monitors** to check an authorized public website or API. Set the interval, expected HTTP status, and number of failed checks needed to open an incident.
+- Open **Alerts** to set CPU, memory, or disk thresholds for a registered server. Rules evaluate consecutive readings received after the rule was enabled or changed.
+- Open **Incidents** to see open and resolved events, acknowledge an active incident, and check email delivery status.
+
+The backend runs the scheduled jobs while the API is running. Servers that have sent telemetry are marked offline after `OFFLINE_AFTER_SECONDS` without a reading. The default is 120 seconds. A new reading restores the server to online and the offline check resolves its incident.
+
+Set `SMTP_HOST`, `SMTP_PORT`, and `SMTP_FROM` in `backend/.env` to enable email delivery. Set `SMTP_USER` and `SMTP_PASS` together if the relay requires authentication. Select the email option on each alert rule or monitor. Set `OFFLINE_EMAIL_ENABLED=true` to send offline and recovery emails. Delivery uses the account email address. The worker uses implicit TLS on port 465 and requires STARTTLS for remote relays on other ports by default.
+
 ## Run locally
 
 Use Node.js 22.13 or later, npm, and Docker with Compose. Run the following from the repository root in PowerShell.
@@ -65,7 +75,7 @@ The dashboard connects directly to the API host for Socket.IO. Set `NEXT_PUBLIC_
 
 ## Run integration tests
 
-With a local MongoDB server running, use the following PowerShell commands from the repository root. The tests create and remove uniquely named databases and verify authentication, ingestion, chart history, and Socket.IO access.
+With a local MongoDB server running, use the following PowerShell commands from the repository root. The tests create and remove uniquely named databases and verify authentication, ingestion, chart history, Socket.IO access, reliability jobs, and email delivery to a local SMTP fixture.
 
 ```powershell
 Set-Location backend

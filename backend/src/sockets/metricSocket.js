@@ -11,3 +11,11 @@ export function joinMetricRoom(socket) {
 export function emitMetric(io, ownerId, reading) {
   io.to(ownerRoom(ownerId)).emit("metric:updated", reading);
 }
+
+export function emitServerStatus(io, server) {
+  io.to(ownerRoom(server.owner)).emit("server:status", {
+    serverId: server._id,
+    status: server.status,
+    statusUpdatedAt: server.updatedAt,
+  });
+}
