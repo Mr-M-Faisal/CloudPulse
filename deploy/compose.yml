@@ -1,0 +1,55 @@
+services:
+  backend:
+    image: "${CLOUDPULSE_BACKEND_IMAGE:?Set the CloudPulse backend image}"
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 60s
+    env_file:
+      - path: "${CLOUDPULSE_BACKEND_ENV_FILE:?Set the absolute backend environment file path}"
+        format: raw
+    environment:
+      NODE_ENV: production
+      PORT: "5000"
+      FRONTEND_URL: "https://${CLOUDPULSE_DOMAIN:?Set the public DNS name}"
+      TRUST_SINGLE_PROXY: "true"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5000/api/v1/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  frontend:
+    image: "${CLOUDPULSE_FRONTEND_IMAGE:?Set the CloudPulse frontend image}"
+    init: true
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  gateway:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      CLOUDPULSE_SITE_ADDRESS: "${CLOUDPULSE_DOMAIN:?Set the public DNS name}"
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_healthy
+
+volumes:
+  caddy-data:
+  caddy-config:

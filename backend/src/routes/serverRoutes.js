@@ -1,11 +1,11 @@
 import { Router } from "express";
-import { details, list, register, remove } from "../controllers/serverController.js";
+import { cloudHistory, details, list, register, remove } from "../controllers/serverController.js";
 import { chart, history } from "../controllers/metricController.js";
 import { requireUser } from "../middleware/authMiddleware.js";
 import { validateBody } from "../middleware/validationMiddleware.js";
 import { serverRegistrationSchema } from "../validators/serverValidator.js";
 
-export function createServerRoutes(jwtSecret) {
+export function createServerRoutes(jwtSecret, cloudWatch) {
   const router = Router();
 
   router.use(requireUser(jwtSecret));
@@ -13,7 +13,8 @@ export function createServerRoutes(jwtSecret) {
   router.post("/", validateBody(serverRegistrationSchema), register);
   router.get("/:id/metrics/chart", chart);
   router.get("/:id/metrics", history);
-  router.get("/:id", details);
+  router.get("/:id/cloudwatch", (request, response) => cloudHistory(request, response, cloudWatch));
+  router.get("/:id", (request, response) => details(request, response, cloudWatch));
   router.delete("/:id", remove);
 
   return router;

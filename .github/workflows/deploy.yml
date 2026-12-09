@@ -1,0 +1,118 @@
+name: Release and deploy
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      deploy:
+        type: boolean
+        description: Deploy the verified images to the production environment
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    uses: ./.github/workflows/frontend-ci.yml
+  backend:
+    uses: ./.github/workflows/backend-ci.yml
+  agent:
+    uses: ./.github/workflows/agent-ci.yml
+  containers:
+    uses: ./.github/workflows/container-ci.yml
+
+  publish:
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    needs: [frontend, backend, agent, containers]
+    permissions:
+      contents: read
+      packages: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    outputs:
+      backend: ${{ steps.images.outputs.base }}-backend@${{ steps.backend.outputs.digest }}
+      frontend: ${{ steps.images.outputs.base }}-frontend@${{ steps.frontend.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Normalize the image repository
+        id: images
+        shell: bash
+        run: printf 'base=ghcr.io/%s\n' "${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+      - name: Publish backend
+        id: backend
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: ./backend
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.images.outputs.base }}-backend:sha-${{ github.sha }}
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+      - name: Publish frontend
+        id: frontend
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: ./frontend
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.images.outputs.base }}-frontend:sha-${{ github.sha }}
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+
+  deploy:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.deploy
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: cloudpulse-production
+      cancel-in-progress: false
+    environment:
+      name: production
+      url: ${{ steps.rollout.outputs.url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Deploy the verified image digests
+        id: rollout
+        shell: bash
+        env:
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+          DEPLOY_DOMAIN: ${{ vars.DEPLOY_DOMAIN }}
+          SSH_PRIVATE_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          BACKEND_IMAGE: ${{ needs.publish.outputs.backend }}
+          FRONTEND_IMAGE: ${{ needs.publish.outputs.frontend }}
+        run: |
+          set -euo pipefail
+          [[ "$DEPLOY_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]]
+          [[ "$DEPLOY_DOMAIN" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]]
+          [[ "$DEPLOY_USER" =~ ^[a-z_][a-z0-9_-]*$ ]]
+          image_pattern='^ghcr\.io/[a-z0-9._-]+/[a-z0-9._-]+@sha256:[a-f0-9]{64}$'
+          [[ "$BACKEND_IMAGE" =~ $image_pattern && "$FRONTEND_IMAGE" =~ $image_pattern ]]
+          umask 077
+          key="$(mktemp)"
+          known_hosts="$(mktemp)"
+          trap 'rm -f -- "$key" "$known_hosts"' EXIT
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$known_hosts"
+          options=(-F /dev/null -i "$key" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$known_hosts")
+          target="$DEPLOY_USER@$DEPLOY_HOST"
+          root=/opt/cloudpulse
+          release="$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          directory="$root/releases/$release"
+          ssh "${options[@]}" "$target" "mkdir -p -- '$directory'"
+          scp "${options[@]}" deploy/compose.yml deploy/Caddyfile deploy/deploy.sh "$target:$directory/"
+          ssh "${options[@]}" "$target" "bash '$directory/deploy.sh' '$root' '$release' '$BACKEND_IMAGE' '$FRONTEND_IMAGE'"
+          curl --silent --show-error --fail --retry 10 --retry-delay 3 --retry-all-errors --max-time 8 \
+            "https://$DEPLOY_DOMAIN/api/v1/health" >/dev/null
+          printf 'url=https://%s\n' "$DEPLOY_DOMAIN" >> "$GITHUB_OUTPUT"

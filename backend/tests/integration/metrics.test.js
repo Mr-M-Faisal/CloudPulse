@@ -31,11 +31,23 @@ test("agent ingestion, history, and live updates preserve server ownership", {
 
   const jwtSecret = randomBytes(36).toString("hex");
   const frontendUrl = "http://localhost:3000";
+  let awsServerId;
+  let cloudReads = 0;
+  const cloudWatch = {
+    isEnabledFor: (id) => id === awsServerId,
+    async cpuHistory(id, range) {
+      assert.equal(id, awsServerId);
+      assert.equal(range, "6h");
+      cloudReads++;
+      return { available: true, points: [] };
+    },
+  };
   const apiServer = createHttpServer(createApp({
     frontendUrl,
     jwtSecret,
     secureCookies: false,
     metricRetentionDays: 2,
+    cloudWatch,
     onMetricStored: (ownerId, reading) => emitMetric(io, ownerId, reading),
   }));
   const io = createSocketServer(apiServer, { frontendUrl, jwtSecret });
@@ -101,6 +113,7 @@ test("agent ingestion, history, and live updates preserve server ownership", {
   otherSocket.on("metric:updated", (reading) => otherUpdates.push(reading));
 
   const { server, agentToken } = await createServer(owner, "Worker");
+  awsServerId = server.id;
   const other = await createServer(otherOwner, "Other worker");
   const timestamp = new Date(Date.now() - 60_000).toISOString();
   const sample = {
@@ -109,6 +122,12 @@ test("agent ingestion, history, and live updates preserve server ownership", {
   };
   const post = (body, token = agentToken) => request("/metrics", { token, body });
   const history = `/servers/${server.id}/metrics`;
+  const cloud = `/servers/${server.id}/cloudwatch?range=6h`;
+  assert.equal((await request(cloud)).status, 401);
+  assert.equal((await request(cloud, { cookie: otherOwner })).status, 404);
+  assert.equal(cloudReads, 0);
+  assert.equal((await (await request(cloud, { cookie: owner })).json()).available, true);
+  assert.equal(cloudReads, 1);
 
   assert.equal((await request("/metrics", { cookie: owner, body: sample })).status, 401);
   assert.equal((await post(sample, other.agentToken)).status, 401);

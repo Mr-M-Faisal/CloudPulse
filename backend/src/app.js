@@ -9,11 +9,15 @@ import { createMetricRoutes } from "./routes/metricRoutes.js";
 import { createMonitorRoutes } from "./routes/monitorRoutes.js";
 import { createServerRoutes } from "./routes/serverRoutes.js";
 
-export function createApp({ frontendUrl, jwtSecret, secureCookies, metricRetentionDays = 30, onMetricStored }) {
+export function createApp({
+  frontendUrl, jwtSecret, secureCookies, trustSingleProxy = false,
+  metricRetentionDays = 30, onMetricStored, cloudWatch,
+}) {
   const app = express();
   const origin = new URL(frontendUrl).origin;
 
   app.disable("x-powered-by");
+  if (trustSingleProxy) app.set("trust proxy", 1);
   app.use(cors({ origin }));
   app.use("/api/v1/health", healthRoutes);
   app.use("/api/v1", (request, response, next) => {
@@ -31,7 +35,7 @@ export function createApp({ frontendUrl, jwtSecret, secureCookies, metricRetenti
   });
   app.use("/api/v1", express.json({ limit: "16kb" }));
   app.use("/api/v1/auth", createAuthRoutes({ jwtSecret, secureCookies }));
-  app.use("/api/v1/servers", createServerRoutes(jwtSecret));
+  app.use("/api/v1/servers", createServerRoutes(jwtSecret, cloudWatch));
   app.use("/api/v1/metrics", createMetricRoutes(metricRetentionDays, onMetricStored));
   app.use("/api/v1/monitors", createMonitorRoutes(jwtSecret));
   app.use("/api/v1/alerts", createAlertRoutes(jwtSecret));

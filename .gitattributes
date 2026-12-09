@@ -1,2 +1,4 @@
 agent/*.sh text eol=lf
 agent/*.service text eol=lf
+deploy/*.sh text eol=lf
+deploy/tests/*.sh text eol=lf

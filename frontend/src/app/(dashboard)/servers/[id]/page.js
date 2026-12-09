@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { notFound } from "next/navigation";
 import MonitoringDashboard from "@/components/dashboard/MonitoringDashboard";
+import CloudWatchPanel from "@/components/servers/CloudWatchPanel";
 import LastSeen from "@/components/servers/LastSeen";
 import RemoveServerButton from "@/components/servers/RemoveServerButton";
 import ServerStatus from "@/components/servers/ServerStatus";
@@ -49,6 +50,7 @@ export default async function ServerDetailsPage({ params }) {
         </div>
       </section>
       <MonitoringDashboard serverId={server.id} />
+      {server.cloudWatchAvailable && <CloudWatchPanel serverId={server.id} />}
     </div>
   );
 }

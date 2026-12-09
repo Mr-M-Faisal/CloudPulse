@@ -35,3 +35,11 @@ The API schedules endpoint checks, offline detection, threshold evaluation, and 
 Threshold evaluation reads new samples in API receipt order and persists its cursor and consecutive breach count. Offline detection uses the latest agent receipt time. Status changes are published only to the server owner's Socket.IO room. Newly registered servers begin offline detection after their first reading.
 
 Each monitor, rule, or offline server can have one open incident at a time. Failed conditions open an incident and recovery resolves it. Incidents retain acknowledgement and resolution timestamps. Notification records are stored inside the incident, so a transition and its email enqueue are written together. The email worker leases each message, sends it through the configured SMTP relay, and records delivery or a retry.
+
+## Phase 6 packaging and deployment
+
+The web and API images use separate build contexts and non-root runtimes. The Caddy gateway forwards API and WebSocket paths to Express and pages and static assets to Next.js. Browser requests share the gateway origin. Next.js reads protected data from the API over the Compose network. Local Compose includes MongoDB and a persistent volume. Production uses a managed MongoDB URI supplied to the API at runtime.
+
+GitHub Actions verifies each component and runs a full-stack container smoke test before publication. The deployment workflow pulls the published image digests, waits for healthy app containers, and stores a pointer to the active release. It restores the previous release when the new containers fail their health checks.
+
+Optional CloudWatch access uses the API's AWS credential chain. An operator binds CloudPulse server IDs to EC2 instance IDs. The API checks CloudPulse ownership before reading average EC2 CPU utilization. The dashboard requests this history on demand from the server detail page.

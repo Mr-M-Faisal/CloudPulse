@@ -11,16 +11,20 @@ import { Metric } from "./src/models/Metric.js";
 import { Monitor } from "./src/models/Monitor.js";
 import { Server } from "./src/models/Server.js";
 import { User } from "./src/models/User.js";
+import { createCloudWatchService } from "./src/services/awsService.js";
 import { emitMetric, emitServerStatus } from "./src/sockets/metricSocket.js";
 import { createSocketServer } from "./src/sockets/socketServer.js";
 
 async function start() {
   const env = loadEnv();
+  const cloudWatch = createCloudWatchService(env);
   const app = createApp({
     frontendUrl: env.FRONTEND_URL,
     jwtSecret: env.JWT_SECRET,
     secureCookies: env.NODE_ENV === "production",
+    trustSingleProxy: env.TRUST_SINGLE_PROXY,
     metricRetentionDays: env.METRIC_RETENTION_DAYS,
+    cloudWatch,
     onMetricStored: (ownerId, reading) => emitMetric(io, ownerId, reading),
   });
 
@@ -47,6 +51,7 @@ async function start() {
 
   async function shutdown() {
     await Promise.all([stopJobs(), io.close()]);
+    cloudWatch?.close();
     await disconnectDatabase();
   }
 

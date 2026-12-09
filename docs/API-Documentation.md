@@ -17,6 +17,7 @@ Local base URL is `http://localhost:5000/api/v1`. From the browser, use the fron
 | POST | `/metrics` | Agent bearer token and metrics payload | `201` for a new sample or `200` for a retry |
 | GET | `/servers/:id/metrics` | Session cookie and optional history query | `200`, `{ metrics, nextBefore }` |
 | GET | `/servers/:id/metrics/chart` | Session cookie and optional `range` | `200`, `{ from, to, bucketMinutes, points, latest }` |
+| GET | `/servers/:id/cloudwatch` | Session cookie and optional `range` | `200`, optional EC2 CPU history for a mapped server |
 | GET | `/monitors` | Session cookie | `200`, `{ monitors }` |
 | POST | `/monitors` | Session cookie and monitor settings | `201`, `{ monitor }` |
 | PATCH | `/monitors/:id` | Session cookie and changed settings | `200`, `{ monitor }` |
@@ -68,3 +69,7 @@ The server also emits `server:status` with `serverId`, `status`, and `statusUpda
 - Alert creation takes `name`, `serverId`, `metric` (`cpuUsage`, `memoryUsage`, or `diskUsage`), and `threshold` (0–100 inclusive). Optional settings include `consecutiveReadings` (1–10, default 2), `emailEnabled`, and `enabled`. The threshold opens an incident when the metric is at or above the configured value for the required consecutive readings. A value below the threshold resolves it.
 - Incident history returns up to 100 results, newest first. The `status` filter accepts `open` or `resolved`. Acknowledgement records when the user reviewed the incident. Its state changes to resolved when its trigger recovers or its configuration is removed or changed.
 - Email can be queued, sending, sent, or failed. With SMTP configured, transient delivery failures retry up to five attempts. Opening mail is processed before recovery mail for the same incident. Incident updates and monitor or rule mutations are scoped to the signed-in owner.
+
+## Optional EC2 CPU history
+
+`GET /servers/:id/cloudwatch` accepts the same ranges as chart history. It returns `{ available, periodSeconds, points }` for a server mapped to an EC2 instance. Points contain an ISO timestamp and the average CPU percentage. The period is 300 seconds for ranges up to 24 hours and 3600 seconds for 7 days. A server with no configured integration returns `{ available: false, points: [] }`. Ownership is required in both cases. An unavailable CloudWatch provider returns HTTP 503.

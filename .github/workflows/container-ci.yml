@@ -1,0 +1,40 @@
+name: Container CI
+on:
+  pull_request:
+    paths: ["frontend/**", "backend/**", "deploy/**", "docker-compose.yml", ".github/workflows/container-ci.yml"]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci --prefix backend
+      - name: Verify release rollback
+        run: bash deploy/tests/rollback.sh
+      - name: Start an isolated stack
+        run: |
+          umask 077
+          printf 'JWT_SECRET=%s\n' "$(openssl rand -hex 48)" > backend/.env
+          docker compose --profile full up --build -d --wait --wait-timeout 150
+      - name: Verify dashboard, API, and WebSocket
+        run: node backend/scripts/container-smoke.mjs
+      - name: Show service logs on failure
+        if: failure()
+        run: |
+          docker compose --profile full ps
+          docker compose --profile full logs --tail=80
+      - name: Stop the test stack
+        if: always()
+        run: docker compose --profile full down --volumes

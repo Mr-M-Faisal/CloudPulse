@@ -31,6 +31,18 @@ The backend runs the scheduled jobs while the API is running. Servers that have 
 
 Set `SMTP_HOST`, `SMTP_PORT`, and `SMTP_FROM` in `backend/.env` to enable email delivery. Set `SMTP_USER` and `SMTP_PASS` together if the relay requires authentication. Select the email option on each alert rule or monitor. Set `OFFLINE_EMAIL_ENABLED=true` to send offline and recovery emails. Delivery uses the account email address. The worker uses implicit TLS on port 465 and requires STARTTLS for remote relays on other ports by default.
 
+## Phase 6 containers and release workflow
+
+The full Compose stack runs the frontend, API, MongoDB, and an HTTP gateway. After configuring a local `JWT_SECRET` in `backend/.env`, start the stack from the repository root.
+
+```powershell
+docker compose --profile full up --build -d --wait
+```
+
+Open [the local stack](http://localhost:8080). To send an agent reading to this development stack, use `http://localhost:8080/api/v1` on the same host.
+
+GitHub Actions tests each component. The release workflow also tests the container stack, publishes commit-tagged images to GHCR, and can deploy verified image digests to a configured Linux host. See the [deployment guide](docs/Deployment-Guide.md) for release, rollback, and optional AWS setup.
+
 ## Run locally
 
 Use Node.js 22.13 or later, npm, and Docker with Compose. Run the following from the repository root in PowerShell.
@@ -84,3 +96,5 @@ npm.cmd test
 ```
 
 Run the Python agent tests with `python -m unittest discover -s tests` from `agent/` after installing its requirements.
+
+Run `node backend/scripts/container-smoke.mjs` from the root with the local full stack running and backend dependencies installed. It creates a synthetic account, registers a server, verifies the authenticated dashboard and WebSocket telemetry, and removes the test server.
