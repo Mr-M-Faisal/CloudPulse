@@ -1,4 +1,10 @@
-export default function ServerStatus({ status }) {
+"use client";
+
+import { useDashboardSocket } from "@/components/dashboard/DashboardSocketProvider";
+
+export default function ServerStatus({ status: savedStatus, serverId }) {
+  const reading = useDashboardSocket()?.readingsByServer[serverId];
+  const status = reading ? "online" : savedStatus;
   const color = status === "online"
     ? "border-teal-200/20 bg-teal-200/10 text-teal-200"
     : "border-amber-200/20 bg-amber-200/10 text-amber-200";

@@ -7,7 +7,8 @@ export function requireUser(secret) {
       .find((item) => item.startsWith(`${sessionCookie}=`));
 
     try {
-      request.userId = verifyToken(session?.slice(sessionCookie.length + 1), secret);
+      request.session = verifyToken(session?.slice(sessionCookie.length + 1), secret);
+      request.userId = request.session.userId;
     } catch {
       throw new HttpError(401, "Sign in to continue.");
     }

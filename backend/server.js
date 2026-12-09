@@ -5,6 +5,8 @@ import { connectDatabase, disconnectDatabase } from "./src/config/db.js";
 import { loadEnv } from "./src/config/env.js";
 import { Metric } from "./src/models/Metric.js";
 import { User } from "./src/models/User.js";
+import { emitMetric } from "./src/sockets/metricSocket.js";
+import { createSocketServer } from "./src/sockets/socketServer.js";
 
 async function start() {
   const env = loadEnv();
@@ -13,6 +15,7 @@ async function start() {
     jwtSecret: env.JWT_SECRET,
     secureCookies: env.NODE_ENV === "production",
     metricRetentionDays: env.METRIC_RETENTION_DAYS,
+    onMetricStored: (ownerId, reading) => emitMetric(io, ownerId, reading),
   });
 
   try {
@@ -25,6 +28,7 @@ async function start() {
   }
 
   const server = createServer(app);
+  const io = createSocketServer(server, { frontendUrl: env.FRONTEND_URL, jwtSecret: env.JWT_SECRET });
   try {
     server.listen(env.PORT);
     await once(server, "listening");
@@ -36,7 +40,7 @@ async function start() {
   console.log(`CloudPulse API listening on port ${env.PORT}.`);
 
   async function shutdown() {
-    await new Promise((resolve) => server.close(resolve));
+    await io.close();
     await disconnectDatabase();
   }
 

@@ -20,6 +20,14 @@ The agent reads system metrics with psutil and posts JSON to Express using a ser
 
 Metrics use a MongoDB collection with a unique index on server ID and sample timestamp. That index makes retransmission safe, including concurrent retries. A TTL index expires stored readings according to the retention configured when each reading was first accepted. The history endpoint uses the server ownership check and returns newest readings first.
 
-## Planned monitoring flow
+## Phase 4 monitoring dashboard
 
-The dashboard will use REST history and receive live updates over authenticated Socket.IO connections. Scheduled background jobs will check authorized endpoints, detect offline servers, and evaluate alert rules.
+The overview and server details pages render Recharts from owner-scoped history. MongoDB aggregates CPU, memory, and disk percentages by the selected interval and returns the final uptime and network counters in each bucket. The dashboard derives network throughput from consecutive samples. It leaves gaps when counters reset or readings are missing.
+
+The browser requests a 60-second Socket.IO ticket through the same-origin API proxy using its session cookie. Express signs this ticket for a separate audience from the web session. Socket.IO validates the ticket and joins the connection to a room based on its authenticated owner ID. The connection expires with the underlying session.
+
+After the API stores a reading and updates the server heartbeat, it broadcasts the reading to that owner's room. The dashboard updates the latest values from the event and refreshes the chart history. It also reloads history after reconnecting.
+
+## Planned monitoring workflow
+
+Scheduled background jobs will check authorized endpoints, detect offline servers, and evaluate alert rules.

@@ -1,10 +1,11 @@
 import { HttpError } from "../middleware/errorMiddleware.js";
-import { ingestMetric, listMetrics } from "../services/metricService.js";
-import { metricHistorySchema } from "../validators/metricValidator.js";
+import { getMetricChart, ingestMetric, listMetrics } from "../services/metricService.js";
+import { metricChartSchema, metricHistorySchema } from "../validators/metricValidator.js";
 
-export function acceptMetric(retentionDays) {
+export function acceptMetric(retentionDays, onMetricStored) {
   return async (request, response) => {
-    const stored = await ingestMetric(request.agent, request.validatedBody, retentionDays);
+    const { stored, ownerId, reading } = await ingestMetric(request.agent, request.validatedBody, retentionDays);
+    if (stored) onMetricStored?.(ownerId, reading);
     response.status(stored ? 201 : 200).json({ status: stored ? "stored" : "duplicate" });
   };
 }
@@ -16,4 +17,13 @@ export async function history(request, response) {
   }
 
   response.json(await listMetrics(request.userId, request.params.id, query.data));
+}
+
+export async function chart(request, response) {
+  const query = metricChartSchema.safeParse(request.query);
+  if (!query.success) {
+    throw new HttpError(400, "Use a chart range of 1h, 6h, 24h, or 7d.");
+  }
+
+  response.json(await getMetricChart(request.userId, request.params.id, query.data.range));
 }

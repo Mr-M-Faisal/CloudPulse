@@ -1,15 +1,21 @@
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
+import { createServer as createHttpServer } from "node:http";
 import { test } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 import mongoose from "mongoose";
+import { io as connectToSocket } from "socket.io-client";
 import { createApp } from "../../src/app.js";
 import { Metric } from "../../src/models/Metric.js";
+import { User } from "../../src/models/User.js";
+import { emitMetric } from "../../src/sockets/metricSocket.js";
+import { createSocketServer } from "../../src/sockets/socketServer.js";
 import { generateToken, sessionCookie } from "../../src/utils/generateToken.js";
 
 const testUri = process.env.TEST_MONGODB_URI;
 
-test("agent ingestion authenticates, deduplicates, and protects history", {
+test("agent ingestion, history, and live updates preserve server ownership", {
   skip: testUri ? false : "Set TEST_MONGODB_URI to run against MongoDB.",
 }, async (context) => {
   const dbName = `cloudpulse_test_${randomUUID().replaceAll("-", "")}`;
@@ -24,19 +30,28 @@ test("agent ingestion authenticates, deduplicates, and protects history", {
   await Metric.init();
 
   const jwtSecret = randomBytes(36).toString("hex");
-  const apiServer = createApp({
-    frontendUrl: "http://localhost:3000",
+  const frontendUrl = "http://localhost:3000";
+  const apiServer = createHttpServer(createApp({
+    frontendUrl,
     jwtSecret,
     secureCookies: false,
     metricRetentionDays: 2,
-  }).listen(0, "127.0.0.1");
+    onMetricStored: (ownerId, reading) => emitMetric(io, ownerId, reading),
+  }));
+  const io = createSocketServer(apiServer, { frontendUrl, jwtSecret });
+  apiServer.listen(0, "127.0.0.1");
   await once(apiServer, "listening");
-  context.after(() => new Promise((resolve) => apiServer.close(resolve)));
+  context.after(() => io.close());
 
-  const url = `http://127.0.0.1:${apiServer.address().port}/api/v1`;
-  const session = () => `${sessionCookie}=${generateToken(new mongoose.Types.ObjectId().toString(), jwtSecret)}`;
-  const owner = session();
-  const otherOwner = session();
+  const base = `http://127.0.0.1:${apiServer.address().port}`;
+  const url = `${base}/api/v1`;
+  const users = await User.create([
+    { name: "Owner", email: "owner@example.test", passwordHash: "socket-test-fixture" },
+    { name: "Other Owner", email: "other@example.test", passwordHash: "socket-test-fixture" },
+  ]);
+  const ownerToken = generateToken(users[0].id, jwtSecret);
+  const owner = `${sessionCookie}=${ownerToken}`;
+  const otherOwner = `${sessionCookie}=${generateToken(users[1].id, jwtSecret)}`;
 
   function request(path, { body, cookie, token, method = body ? "POST" : "GET" } = {}) {
     return fetch(url + path, {
@@ -56,6 +71,35 @@ test("agent ingestion authenticates, deduplicates, and protects history", {
     return response.json();
   }
 
+  async function socketTicket(cookie) {
+    const response = await request("/auth/socket-ticket", { cookie, method: "POST" });
+    assert.equal(response.status, 200);
+    return (await response.json()).ticket;
+  }
+
+  async function openSocket(ticket, outcome, origin = frontendUrl) {
+    const client = connectToSocket(base, {
+      autoConnect: false, auth: { ticket }, reconnection: false, forceNew: true,
+      transports: ["websocket"], extraHeaders: { Origin: origin },
+    });
+    context.after(() => client.disconnect());
+    const event = once(client, outcome, { signal: AbortSignal.timeout(5000) });
+    client.connect();
+    await event;
+    return client;
+  }
+
+  assert.equal((await request("/auth/socket-ticket", { method: "POST" })).status, 401);
+  const ownerTicket = await socketTicket(owner);
+  await openSocket(ownerToken, "connect_error");
+  await openSocket(ownerTicket, "connect_error", "http://untrusted.example.test");
+  const ownerSocket = await openSocket(ownerTicket, "connect");
+  const otherSocket = await openSocket(await socketTicket(otherOwner), "connect");
+  const ownerUpdates = [];
+  const otherUpdates = [];
+  ownerSocket.on("metric:updated", (reading) => ownerUpdates.push(reading));
+  otherSocket.on("metric:updated", (reading) => otherUpdates.push(reading));
+
   const { server, agentToken } = await createServer(owner, "Worker");
   const other = await createServer(otherOwner, "Other worker");
   const timestamp = new Date(Date.now() - 60_000).toISOString();
@@ -74,7 +118,13 @@ test("agent ingestion authenticates, deduplicates, and protects history", {
   assert.equal((await post({ ...sample, timestamp: new Date(Date.now() + 600_000).toISOString() })).status, 400);
   assert.equal((await post({ ...sample, timestamp: new Date(Date.now() - 3 * 86_400_000).toISOString() })).status, 400);
 
+  const liveEvent = once(ownerSocket, "metric:updated", { signal: AbortSignal.timeout(5000) });
   const deliveries = await Promise.all(Array.from({ length: 4 }, () => post(sample)));
+  const [reading] = await liveEvent;
+  assert.equal(reading.serverId, server.id);
+  assert.equal(reading.cpuUsage, sample.cpuUsage);
+  assert.equal(reading.agentTokenHash, undefined);
+  assert.equal(reading.expiresAt, undefined);
   assert.deepEqual(deliveries.map(({ status }) => status).sort(), [200, 200, 200, 201]);
   assert.equal(await Metric.countDocuments({ serverId: server.id }), 1);
 
@@ -87,6 +137,9 @@ test("agent ingestion authenticates, deduplicates, and protects history", {
   assert.deepEqual(await duplicate.json(), { status: "duplicate" });
   const afterRetry = await request(`/servers/${server.id}`, { cookie: owner });
   assert.equal((await afterRetry.json()).server.lastSeenAt, updated.lastSeenAt);
+  await delay(100);
+  assert.equal(ownerUpdates.length, 1);
+  assert.deepEqual(otherUpdates, []);
 
   const stored = await Metric.findOne({ serverId: server.id });
   assert.equal(stored.expiresAt.getTime() - stored.timestamp.getTime(), 2 * 86_400_000);
@@ -108,6 +161,24 @@ test("agent ingestion authenticates, deduplicates, and protects history", {
   assert.equal(older.metrics.length, 1);
   assert.equal(older.metrics[0].timestamp, timestamp);
   assert.equal(older.nextBefore, null);
+
+  const chart = `${history}/chart`;
+  assert.equal((await request(chart, { cookie: otherOwner })).status, 404);
+  assert.equal((await request(`${chart}?range=90d`, { cookie: owner })).status, 400);
+  const bucket = Math.floor(Date.now() / 60_000) * 60_000 - 120_000;
+  const firstSample = new Date(bucket + 10_000).toISOString();
+  const lastSample = new Date(bucket + 20_000).toISOString();
+  assert.equal((await post({ ...sample, timestamp: firstSample, cpuUsage: 20 })).status, 201);
+  assert.equal((await post({ ...sample, timestamp: lastSample, cpuUsage: 80, networkBytesSent: 2000 })).status, 201);
+  const chartData = await (await request(chart, { cookie: owner })).json();
+  const bucketPoint = chartData.points.find((point) => Date.parse(point.timestamp) === bucket);
+  assert.equal(bucketPoint.cpuUsage, 50);
+  assert.equal(bucketPoint.networkBytesSent, 2000);
+  assert.equal(bucketPoint.sampleTime, lastSample);
+  assert.equal(chartData.latest.timestamp, newest);
+  assert.equal(chartData.bucketMinutes, 1);
+  const weekly = await (await request(`${chart}?range=7d`, { cookie: owner })).json();
+  assert.equal(weekly.bucketMinutes, 60);
 
   assert.equal((await request(`/servers/${server.id}`, { cookie: owner, method: "DELETE" })).status, 204);
   assert.equal((await request(history, { cookie: owner })).status, 404);

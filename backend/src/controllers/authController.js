@@ -1,5 +1,5 @@
 import { getUser, loginUser, registerUser } from "../services/authService.js";
-import { generateToken, sessionCookie, sessionSeconds } from "../utils/generateToken.js";
+import { generateSocketTicket, generateToken, sessionCookie, sessionSeconds } from "../utils/generateToken.js";
 
 export function createAuthController({ jwtSecret, secureCookies }) {
   const cookie = { httpOnly: true, secure: secureCookies, sameSite: "lax", path: "/" };
@@ -24,6 +24,11 @@ export function createAuthController({ jwtSecret, secureCookies }) {
     async currentUser(request, response) {
       const user = await getUser(request.userId);
       response.json({ user });
+    },
+
+    async socketTicket(request, response) {
+      await getUser(request.userId);
+      response.json({ ticket: generateSocketTicket(request.session, jwtSecret) });
     },
 
     logout(_request, response) {

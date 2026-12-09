@@ -13,6 +13,7 @@ export function createAuthRoutes(options) {
   router.post("/register", limitAttempts, validateBody(registerSchema), controller.register);
   router.post("/login", limitAttempts, validateBody(loginSchema), controller.login);
   router.get("/me", requireUser(options.jwtSecret), controller.currentUser);
+  router.post("/socket-ticket", requireUser(options.jwtSecret), controller.socketTicket);
   router.post("/logout", controller.logout);
 
   return router;

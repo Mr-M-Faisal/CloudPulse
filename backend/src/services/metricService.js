@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import { HttpError } from "../middleware/errorMiddleware.js";
 import { Metric } from "../models/Metric.js";
 import { Server } from "../models/Server.js";
@@ -5,6 +6,13 @@ import { getServer } from "./serverService.js";
 
 const dayMilliseconds = 86_400_000;
 const futureSkewMilliseconds = 300_000;
+const minuteMilliseconds = 60_000;
+const chartRanges = {
+  "1h": { minutes: 60, bucketMinutes: 1 },
+  "6h": { minutes: 360, bucketMinutes: 5 },
+  "24h": { minutes: 1440, bucketMinutes: 15 },
+  "7d": { minutes: 10080, bucketMinutes: 60 },
+};
 
 export async function ingestMetric(agent, { serverId, timestamp, ...readings }, retentionDays) {
   const now = Date.now();
@@ -33,15 +41,20 @@ export async function ingestMetric(agent, { serverId, timestamp, ...readings }, 
     result = { value: saved, lastErrorObject: { updatedExisting: true } };
   }
 
-  const { matchedCount } = await Server.updateOne(agent, {
+  const server = await Server.findOneAndUpdate(agent, {
     $max: { lastSeenAt: result.value.receivedAt },
     $set: { status: "online" },
-  });
-  if (!matchedCount) {
+  }, { projection: { owner: 1, lastSeenAt: 1 }, returnDocument: "after" }).lean();
+  if (!server) {
     throw new HttpError(401, "Invalid agent credentials.");
   }
 
-  return !result.lastErrorObject.updatedExisting;
+  const { _id, expiresAt: _expiry, ...reading } = result.value.toObject();
+  return {
+    stored: !result.lastErrorObject.updatedExisting,
+    ownerId: server.owner.toString(),
+    reading: { ...reading, lastSeenAt: server.lastSeenAt },
+  };
 }
 
 export async function listMetrics(userId, serverId, { from, before, limit }) {
@@ -59,4 +72,34 @@ export async function listMetrics(userId, serverId, { from, before, limit }) {
     .lean();
   const nextBefore = metrics.length > limit ? metrics[limit - 1].timestamp : null;
   return { metrics: metrics.slice(0, limit), nextBefore };
+}
+
+export async function getMetricChart(userId, serverId, range) {
+  await getServer(userId, serverId);
+  const { minutes, bucketMinutes } = chartRanges[range];
+  const to = new Date();
+  const from = new Date(to.getTime() - minutes * minuteMilliseconds);
+  const metricServerId = new mongoose.Types.ObjectId(serverId);
+
+  const [points, latest] = await Promise.all([
+    Metric.aggregate([
+      { $match: { serverId: metricServerId, timestamp: { $gte: from, $lte: to } } },
+      { $sort: { timestamp: 1 } },
+      { $group: {
+        _id: { $dateTrunc: { date: "$timestamp", unit: "minute", binSize: bucketMinutes } },
+        sampleTime: { $last: "$timestamp" },
+        cpuUsage: { $avg: "$cpuUsage" },
+        memoryUsage: { $avg: "$memoryUsage" },
+        diskUsage: { $avg: "$diskUsage" },
+        networkBytesSent: { $last: "$networkBytesSent" },
+        networkBytesReceived: { $last: "$networkBytesReceived" },
+        uptimeSeconds: { $last: "$uptimeSeconds" },
+      } },
+      { $sort: { _id: 1 } },
+      { $project: { _id: 0, timestamp: "$_id", sampleTime: 1, cpuUsage: 1, memoryUsage: 1, diskUsage: 1, networkBytesSent: 1, networkBytesReceived: 1, uptimeSeconds: 1 } },
+    ]),
+    Metric.findOne({ serverId: metricServerId }).select("-_id -expiresAt").sort({ timestamp: -1 }).lean(),
+  ]);
+
+  return { from, to, bucketMinutes, points, latest };
 }

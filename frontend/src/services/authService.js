@@ -11,3 +11,8 @@ export function registerUser(credentials) {
 export function logoutUser() {
   return api.post("/auth/logout");
 }
+
+export async function getSocketTicket(signal) {
+  const { data } = await api.post("/auth/socket-ticket", null, { signal });
+  return data.ticket;
+}

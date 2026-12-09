@@ -17,6 +17,10 @@ Create an account, sign in, and open **Servers** to register a Linux server. Sav
 
 Set up the [Python agent](agent/README.md) with the server credentials. The API stores authenticated readings in MongoDB and updates the server's last-seen time. Users can retrieve recent readings for their own servers through the API. Set `METRIC_RETENTION_DAYS` in `backend/.env` to change the default 30-day retention for new readings.
 
+## Phase 4 monitoring dashboard
+
+Open **Overview** and select a server, or open the server's detail page. Use the history controls to view the last hour, 6 hours, 24 hours, or 7 days of CPU, memory, disk, uptime, and network throughput. The latest readings update over Socket.IO and history reloads after a reconnection.
+
 ## Run locally
 
 Use Node.js 22.13 or later, npm, and Docker with Compose. Run the following from the repository root in PowerShell.
@@ -57,9 +61,11 @@ The API starts after its initial database connection succeeds. The health endpoi
 
 The frontend proxies account and server requests to `CLOUDPULSE_API_URL` in `frontend/.env.local`. The default works with the local API. For deployment, set this URL before building the frontend, set the public frontend origin as `FRONTEND_URL` on the API, and serve the frontend over HTTPS. The API marks session cookies `Secure` in production.
 
-## Test Phases 2 and 3
+The dashboard connects directly to the API host for Socket.IO. Set `NEXT_PUBLIC_SOCKET_URL` in `frontend/.env.local` before building for deployment. It defaults to `http://localhost:5000` and should point to your API's public HTTPS origin in production. The API host must serve `/socket.io/` and allow WebSocket upgrades.
 
-With a local MongoDB server running, use the following PowerShell commands from the repository root. The integration tests create and remove uniquely named databases.
+## Run integration tests
+
+With a local MongoDB server running, use the following PowerShell commands from the repository root. The tests create and remove uniquely named databases and verify authentication, ingestion, chart history, and Socket.IO access.
 
 ```powershell
 Set-Location backend

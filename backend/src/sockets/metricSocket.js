@@ -1,0 +1,13 @@
+const ownerRoom = (ownerId) => `owner:${ownerId}`;
+
+export function joinMetricRoom(socket) {
+  const { userId, expiresAt } = socket.data.session;
+  const deadline = setTimeout(() => socket.disconnect(true), Math.max(0, expiresAt - Date.now()));
+  deadline.unref();
+  socket.once("disconnect", () => clearTimeout(deadline));
+  socket.join(ownerRoom(userId));
+}
+
+export function emitMetric(io, ownerId, reading) {
+  io.to(ownerRoom(ownerId)).emit("metric:updated", reading);
+}

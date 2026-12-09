@@ -24,3 +24,7 @@ export const metricHistorySchema = z.object({
 }).refine(({ from, before }) => !from || !before || from < before, {
   message: "The from timestamp must be earlier than before.",
 });
+
+export const metricChartSchema = z.object({
+  range: z.enum(["1h", "6h", "24h", "7d"]).default("1h"),
+});
