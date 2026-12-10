@@ -1,23 +1,57 @@
 import {
-  ACESFilmicToneMapping, AmbientLight, BoxGeometry, BufferGeometry, CircleGeometry,
-  DirectionalLight, Group, Line, LineBasicMaterial, Mesh, MeshBasicMaterial, MeshStandardMaterial,
-  OrthographicCamera, Scene, SphereGeometry, TorusGeometry, Vector3, WebGLRenderer,
+  ACESFilmicToneMapping, AdditiveBlending, AmbientLight, BoxGeometry, BufferGeometry, CircleGeometry,
+  ConeGeometry, DirectionalLight, DoubleSide, EdgesGeometry, Float32BufferAttribute, Group,
+  IcosahedronGeometry, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshStandardMaterial,
+  OrthographicCamera, Points, PointsMaterial, Scene, SphereGeometry, TorusGeometry, WebGLRenderer,
 } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
-const violet = 0xa187ff;
-const mint = 0x65f7df;
-const blue = 0x6ca9ff;
+const violet = 0x9b8cff;
+const mint = 0x48ffd2;
+const blue = 0x4bbfff;
+
+function buildHologram() {
+  const globe = new Group();
+  const radius = 0.94;
+  const positions = [];
+  for (let row = 1; row < 38; row++) {
+    const latitude = Math.PI * row / 38;
+    const count = Math.round(76 * Math.sin(latitude));
+    for (let column = 0; column < count; column++) {
+      const longitude = 2 * Math.PI * (column + (row % 2) / 2) / count;
+      const x = Math.sin(latitude) * Math.cos(longitude);
+      const y = Math.cos(latitude);
+      const z = Math.sin(latitude) * Math.sin(longitude);
+      if (Math.sin(4 * x + 3 * z) + Math.cos(5 * y - 2 * x) > -0.28) {
+        positions.push(radius * x, radius * y, radius * z);
+      }
+    }
+  }
+  const dots = new BufferGeometry();
+  dots.setAttribute("position", new Float32BufferAttribute(positions, 3));
+  globe.add(new Points(dots, new PointsMaterial({ color: mint, size: 2, sizeAttenuation: false })));
+  globe.add(new Mesh(new SphereGeometry(radius * 0.97, 40, 24),
+    new MeshBasicMaterial({ color: 0x092f39, transparent: true, opacity: 0.82 })));
+  const lattice = new IcosahedronGeometry(radius * 1.035, 1);
+  const edges = new EdgesGeometry(lattice);
+  lattice.dispose();
+  globe.add(new LineSegments(edges, new LineBasicMaterial({ color: blue, transparent: true, opacity: 0.27 })));
+  const orbit = new Mesh(new TorusGeometry(1.19, 0.014, 6, 96),
+    new MeshBasicMaterial({ color: mint }));
+  orbit.rotation.set(0.99, 0.14, -0.5);
+  globe.add(orbit);
+  return globe;
+}
 
 function buildInfrastructure() {
   const orbit = new Group();
   const rack = new Group();
   orbit.add(rack);
 
-  const shell = new MeshStandardMaterial({ color: 0x252146, metalness: 0.4, roughness: 0.38 });
-  const lid = new MeshStandardMaterial({ color: 0x4c4187, metalness: 0.42, roughness: 0.37 });
+  const shell = new MeshStandardMaterial({ color: 0x142b37, metalness: 0.4, roughness: 0.38 });
+  const lid = new MeshStandardMaterial({ color: 0x35616a, metalness: 0.42, roughness: 0.34 });
   const inset = new MeshStandardMaterial({ color: 0x14132e, roughness: 0.62 });
-  const rim = new MeshStandardMaterial({ color: 0x8370ec, metalness: 0.15, roughness: 0.32 });
+  const rim = new MeshStandardMaterial({ color: 0x66b6b6, metalness: 0.23, roughness: 0.32 });
   const accents = [violet, blue, mint].map((color) => new MeshBasicMaterial({ color }));
 
   function box(parent, size, position, material, radius = 0) {
@@ -31,40 +65,42 @@ function buildInfrastructure() {
   box(rack, [5.0, 0.25, 4.08], [0, -0.14, 0], shell, 0.10);
   box(rack, [5.06, 0.045, 4.12], [0, 0.01, 0], accents[0], 0.02);
   box(rack, [4.88, 0.17, 3.97], [0, 0.10, 0], lid, 0.08);
-  for (const [index, y] of [0.74, 1.54, 2.34].entries()) {
-    box(rack, [4.02, 0.52, 3.12], [0, y, 0], shell, 0.10);
-    box(rack, [4.04, 0.045, 3.14], [0, y + 0.22, 0], index === 2 ? accents[0] : rim, 0.02);
-    box(rack, [3.93, 0.11, 3.04], [0, y + 0.28, 0], lid, 0.05);
-    box(rack, [3.52, 0.29, 0.045], [0, y - 0.03, 1.56], inset, 0.018);
-    box(rack, [0.78, 0.065, 0.018], [-1.13, y - 0.015, 1.587], accents[index], 0.008);
+  const layers = [];
+  for (let index = 0; index < 3; index++) {
+    const layer = new Group();
+    layers.push(layer);
+    rack.add(layer);
+    box(layer, [4.02, 0.52, 3.12], [0, 0, 0], shell, 0.10);
+    box(layer, [4.04, 0.045, 3.14], [0, 0.22, 0], accents[index], 0.02);
+    box(layer, [3.93, 0.11, 3.04], [0, 0.28, 0], lid, 0.05);
+    box(layer, [3.52, 0.29, 0.045], [0, -0.03, 1.56], inset, 0.018);
+    box(layer, [0.78, 0.065, 0.018], [-1.13, -0.015, 1.587], accents[index], 0.008);
 
     for (let slot = 0; slot < 6; slot++) {
-      box(rack, [0.12, 0.038, 0.02], [-0.13 + slot * 0.21, y - 0.06, 1.586], rim);
-      box(rack, [0.022, 0.15, 0.125], [2.015, y - 0.024, 0.95 - slot * 0.23], inset);
+      box(layer, [0.12, 0.038, 0.02], [-0.13 + slot * 0.21, -0.06, 1.586], rim);
+      box(layer, [0.022, 0.15, 0.125], [2.015, -0.024, 0.95 - slot * 0.23], inset);
     }
-    box(rack, [0.095, 0.067, 0.025], [1.45, y - 0.015, 1.589], accents[2]);
+    box(layer, [0.095, 0.067, 0.025], [1.45, -0.015, 1.589], accents[2]);
   }
 
   const signal = new Group();
-  signal.position.set(0, 3.48, 0);
-  rack.add(signal);
+  signal.position.y = 0.42;
+  layers[2].add(signal);
   const halo = new Mesh(new TorusGeometry(0.94, 0.021, 10, 64), accents[0]);
   halo.rotation.x = Math.PI / 2;
   signal.add(halo);
   box(signal, [1.3, 0.19, 1.3], [0, 0.04, 0], rim, 0.09);
   box(signal, [1.21, 0.09, 1.21], [0, 0.16, 0], inset, 0.04);
 
-  const pulse = [
-    [-0.46, 0.23, 0], [-0.25, 0.23, 0], [-0.13, 0.23, -0.29],
-    [0.03, 0.23, 0.33], [0.16, 0.23, -0.14], [0.24, 0.23, 0], [0.46, 0.23, 0],
-  ].map((point) => new Vector3(...point));
-  const pulseGeometry = new BufferGeometry().setFromPoints(pulse);
-  signal.add(new Line(pulseGeometry, new LineBasicMaterial({ color: mint })));
-  for (const point of pulse) {
-    const pixel = new Mesh(new SphereGeometry(0.027, 10, 8), accents[2]);
-    pixel.position.copy(point);
-    signal.add(pixel);
-  }
+  const projection = new Mesh(new ConeGeometry(0.73, 0.92, 48, 1, true), new MeshBasicMaterial({
+    color: mint, transparent: true, opacity: 0.1, depthWrite: false, side: DoubleSide, blending: AdditiveBlending,
+  }));
+  projection.position.y = 0.64;
+  projection.rotation.z = Math.PI;
+  signal.add(projection);
+  const globe = buildHologram();
+  globe.position.y = 1.61;
+  signal.add(globe);
 
   const ringMaterials = [0x7663d0, 0x478dab].map((color) =>
     new MeshBasicMaterial({ color, transparent: true, opacity: 0.57 }),
@@ -88,7 +124,13 @@ function buildInfrastructure() {
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = -0.33;
   orbit.add(shadow);
-  return orbit;
+  function setSeparation(amount) {
+    layers.forEach((layer, index) => {
+      layer.position.y = 0.55 + index * 0.64 + (index + 1) * amount * 0.30;
+    });
+  }
+  setSeparation(0);
+  return { stage: orbit, setSeparation };
 }
 
 export function mountInfrastructure(canvas, { onContextLost, onContextRestored }) {
@@ -104,8 +146,10 @@ export function mountInfrastructure(canvas, { onContextLost, onContextRestored }
   const scene = new Scene();
   const camera = new OrthographicCamera();
   camera.position.set(8, 6.1, 9.15);
-  camera.lookAt(0, 1.13, 0);
-  const stage = buildInfrastructure();
+  camera.lookAt(0, 1.75, 0);
+  const { stage, setSeparation } = buildInfrastructure();
+  let separation = 0;
+  let frame = 0;
   stage.rotation.y = -0.13;
   scene.add(stage, new AmbientLight(0xe8e1ff, 1.6));
   const key = new DirectionalLight(0xdbcfff, 3.15);
@@ -122,7 +166,7 @@ export function mountInfrastructure(canvas, { onContextLost, onContextRestored }
     const { clientWidth: width, clientHeight: height } = canvas;
     if (!width || !height) return;
     const aspect = width / height;
-    const halfHeight = Math.max(3.50, 3.94 / aspect);
+    const halfHeight = Math.max(3.60, 3.96 / aspect);
     camera.left = -halfHeight * aspect;
     camera.right = halfHeight * aspect;
     camera.top = halfHeight;
@@ -141,6 +185,23 @@ export function mountInfrastructure(canvas, { onContextLost, onContextRestored }
   resize();
 
   return {
+    expand(expanded) {
+      cancelAnimationFrame(frame);
+      const start = performance.now();
+      const from = separation;
+      const target = expanded ? 1 : 0;
+      if (from === target) return;
+      const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 380;
+      function step(time) {
+        const progress = duration ? Math.min(1, (time - start) / duration) : 1;
+        separation = from + (target - from) * (1 - (1 - progress) ** 3);
+        setSeparation(separation);
+        camera.lookAt(0, 1.75 + separation * 0.55, 0);
+        draw();
+        if (progress < 1) frame = requestAnimationFrame(step);
+      }
+      step(start);
+    },
     rotate(amount) {
       stage.rotation.y += amount;
       draw();
@@ -151,6 +212,7 @@ export function mountInfrastructure(canvas, { onContextLost, onContextRestored }
     },
     resize,
     dispose() {
+      cancelAnimationFrame(frame);
       observer.disconnect();
       canvas.removeEventListener("webglcontextlost", onContextLost);
       canvas.removeEventListener("webglcontextrestored", onContextRestored);

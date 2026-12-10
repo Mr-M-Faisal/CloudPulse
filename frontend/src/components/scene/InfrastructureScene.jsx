@@ -1,6 +1,6 @@
 "use client";
 
-import { RotateCcw, RotateCw, ScanLine } from "lucide-react";
+import { Box, Layers3, RotateCcw, RotateCw, ScanLine } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 export default function InfrastructureScene() {
@@ -8,6 +8,7 @@ export default function InfrastructureScene() {
   const scene = useRef(null);
   const drag = useRef(null);
   const [ready, setReady] = useState(false);
+  const [expanded, setExpanded] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -35,6 +36,10 @@ export default function InfrastructureScene() {
     };
   }, []);
 
+  useEffect(() => {
+    if (ready) scene.current?.expand(expanded);
+  }, [ready, expanded]);
+
   function startDrag(event) {
     if (!ready || !event.isPrimary || event.button !== 0) return;
     drag.current = { id: event.pointerId, x: event.clientX };
@@ -52,7 +57,13 @@ export default function InfrastructureScene() {
   }
 
   return (
-    <figure className="infrastructure-scene">
+    <figure className="infrastructure-scene" data-expanded={expanded}>
+      <figcaption className="model-toolbar">
+        <span><Box size={14} aria-hidden="true" /> Infrastructure model</span>
+        <button className="model-mode" type="button" aria-pressed={expanded} onClick={() => setExpanded(!expanded)}>
+          <Layers3 size={14} aria-hidden="true" /> Exploded view
+        </button>
+      </figcaption>
       <div className="scene-viewport" data-renderer={ready ? "webgl" : "css"}>
         {!ready && (
           <div className="fallback-rack" aria-hidden="true">
@@ -67,17 +78,14 @@ export default function InfrastructureScene() {
           onLostPointerCapture={endDrag}
         />
       </div>
-      <div className="scene-caption">
-        <figcaption><span className="scene-dot" aria-hidden="true" /> Infrastructure model</figcaption>
-        {ready && (
-          <div className="flex items-center gap-1" role="group" aria-label="Rotate the infrastructure model">
-            <span className="mr-2 hidden text-xs text-muted min-[440px]:inline">Drag to rotate</span>
+      {ready && (
+          <div className="scene-caption" role="group" aria-label="Rotate the infrastructure model">
+            <span className="px-2 text-xs text-muted">Drag to rotate</span>
             <button type="button" className="scene-control" aria-label="Rotate left" title="Rotate left" onClick={() => scene.current?.rotate(-Math.PI / 6)}><RotateCcw size={17} aria-hidden="true" /></button>
-            <button type="button" className="scene-control" aria-label="Reset view" title="Reset view" onClick={() => scene.current?.reset()}><ScanLine size={17} aria-hidden="true" /></button>
+            <button type="button" className="scene-control" aria-label="Reset view" title="Reset view" onClick={() => { setExpanded(false); scene.current?.reset(); }}><ScanLine size={17} aria-hidden="true" /></button>
             <button type="button" className="scene-control" aria-label="Rotate right" title="Rotate right" onClick={() => scene.current?.rotate(Math.PI / 6)}><RotateCw size={17} aria-hidden="true" /></button>
           </div>
         )}
-      </div>
     </figure>
   );
 }

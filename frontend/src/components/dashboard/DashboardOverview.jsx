@@ -11,18 +11,21 @@ import { getServerStatus } from "@/components/servers/ServerStatus";
 
 export default function DashboardOverview({ servers }) {
   const [selection, setSelection] = useState(servers.find((server) => server.status === "online")?.id);
+  const [fleetFilter, setFleetFilter] = useState("all");
   const { statusesByServer } = useDashboardSocket();
   const selected = servers.find(({ id }) => id === selection) ?? servers[0];
+  const fleetStatus = (server) => getServerStatus(server.status, server.statusUpdatedAt, statusesByServer[server.id]);
   const counts = servers.reduce((totals, server) => {
-    const status = getServerStatus(server.status, server.statusUpdatedAt, statusesByServer[server.id]);
+    const status = fleetStatus(server);
     totals[status] = (totals[status] ?? 0) + 1;
     return totals;
   }, {});
+  const visibleServers = fleetFilter === "all" ? servers : servers.filter((server) => fleetStatus(server) === fleetFilter);
   const summary = [
-    { title: "Registered servers", value: servers.length, icon: Server, color: "text-brand bg-brand/9" },
-    { title: "Online", value: counts.online ?? 0, icon: Radio, color: "text-success bg-success/9" },
-    { title: "Pending setup", value: counts.pending ?? 0, icon: Activity, color: "text-warning bg-warning/9" },
-    { title: "Offline", value: counts.offline ?? 0, icon: CircleAlert, color: "text-danger bg-danger/9" },
+    { key: "all", title: "Registered servers", value: servers.length, icon: Server, color: "text-brand" },
+    { key: "online", title: "Online", value: counts.online ?? 0, icon: Radio, color: "text-success" },
+    { key: "pending", title: "Pending setup", value: counts.pending ?? 0, icon: Activity, color: "text-warning" },
+    { key: "offline", title: "Offline", value: counts.offline ?? 0, icon: CircleAlert, color: "text-danger" },
   ];
 
   return (
@@ -34,17 +37,15 @@ export default function DashboardOverview({ servers }) {
         </div>
         {selected && <Link href="/servers/add" className="action action-primary"><Plus size={17} aria-hidden="true" /> Register server</Link>}
       </header>
-      <dl aria-label="Server summary" className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        {summary.map(({ title, value, icon: Icon, color }) => (
-          <div key={title} className="panel flex min-w-0 flex-col gap-3 p-3.5 sm:flex-row sm:items-center sm:p-4">
-            <span className={`grid size-9 shrink-0 place-items-center rounded-xl ${color}`}><Icon size={17} aria-hidden="true" /></span>
-            <div className="min-w-0">
-              <dt className="text-sm leading-5 text-muted">{title}</dt>
-              <dd className="font-semibold tracking-tight tabular-nums text-[1.65rem] leading-8">{value}</dd>
-            </div>
-          </div>
+      <div role="group" aria-label="Filter server fleet by status" className="fleet-filters">
+        {summary.map(({ key, title, value, icon: Icon, color }) => (
+          <button type="button" key={key} aria-pressed={fleetFilter === key} disabled={!servers.length}
+            onClick={() => setFleetFilter(key)} className="fleet-filter">
+            <span className="flex items-center gap-2 text-sm text-muted"><Icon size={16} className={color} aria-hidden="true" />{title}</span>
+            <strong className="mt-2 block font-mono text-3xl font-medium tabular-nums">{value}</strong>
+          </button>
         ))}
-      </dl>
+      </div>
       {selected ? (
         <>
           <section aria-labelledby="fleet-heading">
@@ -52,7 +53,9 @@ export default function DashboardOverview({ servers }) {
               <h2 id="fleet-heading" className="text-xl font-semibold tracking-tight">Server fleet</h2>
               <Link href="/servers" className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand hover:underline">View all servers <ArrowUpRight size={15} aria-hidden="true" /></Link>
             </div>
-            <ServerTable servers={servers.slice(0, 5)} className="mt-3" />
+            {visibleServers.length > 0 ? (
+              <ServerTable servers={visibleServers.slice(0, 5)} className="mt-3" />
+            ) : <p className="panel mt-3 p-5 text-sm text-muted">No servers match this status.</p>}
           </section>
           <MonitoringDashboard serverId={selected.id}>
             <label className="flex min-w-0 items-center gap-2 text-sm font-medium text-muted">

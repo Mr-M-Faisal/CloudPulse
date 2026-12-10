@@ -17,9 +17,14 @@ export default function OverviewCards({ reading }) {
             <Icon size={17} className={`shrink-0 ${color}`} aria-hidden="true" />
             {label}
           </dt>
-          <dd className="mt-3 break-words text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">
+          <dd className="mt-3 break-words font-mono text-2xl font-medium tracking-tight tabular-nums sm:text-3xl">
             {reading?.[key] == null ? "—" : format(reading[key])}
           </dd>
+          {format === formatPercent && reading?.[key] != null && (
+            <div className={`usage-meter ${color}`} aria-hidden="true">
+              <span style={{ width: `${reading[key]}%` }} />
+            </div>
+          )}
         </div>
       ))}
     </dl>
