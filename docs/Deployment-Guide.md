@@ -64,4 +64,6 @@ The mapped server's detail page gains a **Load last 6 hours** control. CloudWatc
 
 ## Separate frontend and backend hosting
 
+For AWS, use the [step-by-step Amplify, Beanstalk and Atlas walkthrough](AWS-Deployment.md).
+
 For the proposal's split deployment, use the frontend project root `frontend/` and backend project root `backend/`. Run the backend continuously so scheduled checks and notifications continue. Set `FRONTEND_URL` to the public HTTPS frontend origin. During frontend build, set `CLOUDPULSE_API_URL` and `NEXT_PUBLIC_API_URL` to the backend's HTTPS API base ending in `/api/v1`. Set `NEXT_PUBLIC_SOCKET_URL` to the backend's HTTPS origin. Keep MongoDB, SMTP, JWT, and AWS workload credentials in the backend environment.

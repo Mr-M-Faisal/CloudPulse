@@ -83,6 +83,7 @@ backup-*.sql
 # JavaScript dependencies, builds, and tool caches
 node_modules/
 .next/
+.amplify/
 out/
 dist/
 build/

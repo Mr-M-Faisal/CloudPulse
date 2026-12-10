@@ -6,8 +6,13 @@ on:
     inputs:
       deploy:
         type: boolean
-        description: Deploy the verified images to the production environment
+        description: Deploy to the selected production target after CI
         default: false
+      target:
+        type: choice
+        description: Production deployment target
+        options: [compose, beanstalk]
+        default: compose
 
 permissions:
   contents: read
@@ -23,7 +28,7 @@ jobs:
     uses: ./.github/workflows/container-ci.yml
 
   publish:
-    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    if: (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && !(inputs.deploy && inputs.target == 'beanstalk')
     needs: [frontend, backend, agent, containers]
     permissions:
       contents: read
@@ -67,7 +72,7 @@ jobs:
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
 
   deploy:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.deploy
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.deploy && inputs.target != 'beanstalk'
     needs: publish
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -116,3 +121,45 @@ jobs:
           curl --silent --show-error --fail --retry 10 --retry-delay 3 --retry-all-errors --max-time 8 \
             "https://$DEPLOY_DOMAIN/api/v1/health" >/dev/null
           printf 'url=https://%s\n' "$DEPLOY_DOMAIN" >> "$GITHUB_OUTPUT"
+
+  beanstalk:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.deploy && inputs.target == 'beanstalk'
+    needs: [frontend, backend, agent, containers]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: aws-production
+    concurrency:
+      group: cloudpulse-aws-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      EB_APP: ${{ vars.EB_APP }}
+      EB_ENV: ${{ vars.EB_ENV }}
+      EB_BUCKET: ${{ vars.EB_BUCKET }}
+      API_ORIGIN: ${{ vars.API_ORIGIN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Release backend and verify Atlas connectivity
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${EB_APP:?}" "${EB_ENV:?}" "${EB_BUCKET:?}"
+          [[ "$API_ORIGIN" =~ ^https://[A-Za-z0-9.-]+$ ]]
+          label="cp-$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          key="cloudpulse/$label.zip"
+          git archive --format=zip --output="$RUNNER_TEMP/backend.zip" HEAD:backend -- Procfile .platform package.json package-lock.json server.js src
+          aws s3 cp "$RUNNER_TEMP/backend.zip" "s3://$EB_BUCKET/$key" --only-show-errors
+          aws elasticbeanstalk create-application-version --application-name "$EB_APP" --version-label "$label" --source-bundle "S3Bucket=$EB_BUCKET,S3Key=$key" >/dev/null
+          aws elasticbeanstalk update-environment --application-name "$EB_APP" --environment-name "$EB_ENV" --version-label "$label" >/dev/null
+          aws elasticbeanstalk wait environment-updated --application-name "$EB_APP" --environment-names "$EB_ENV"
+          actual=$(aws elasticbeanstalk describe-environments --application-name "$EB_APP" --environment-names "$EB_ENV" --query 'Environments[0].VersionLabel' --output text)
+          [[ "$actual" == "$label" ]]
+          curl --fail --silent --show-error --retry 6 --retry-all-errors --max-time 10 "$API_ORIGIN/api/v1/health" | jq -e '.status == "ok" and .database == "connected"'

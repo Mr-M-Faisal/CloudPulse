@@ -43,6 +43,8 @@ Open [the local stack](http://localhost:8080). To send an agent reading to this 
 
 GitHub Actions tests each component. The release workflow also tests the container stack, publishes commit-tagged images to GHCR, and can deploy verified image digests to a configured Linux host. See the [deployment guide](docs/Deployment-Guide.md) for release, rollback, and optional AWS setup.
 
+For Amplify, Elastic Beanstalk and MongoDB Atlas, follow the [AWS deployment walkthrough](docs/AWS-Deployment.md). GitHub Actions deploys the backend and Amplify builds the frontend from Git.
+
 ## Run locally
 
 Use Node.js 22.13 or later, npm, and Docker with Compose. Run the following from the repository root in PowerShell.
