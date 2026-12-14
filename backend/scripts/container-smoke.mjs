@@ -4,6 +4,7 @@ import { once } from "node:events";
 import { io } from "socket.io-client";
 
 const base = new URL(process.env.CLOUDPULSE_SMOKE_URL ?? "http://localhost:8080").origin;
+const socketOrigin = new URL(process.env.CLOUDPULSE_SMOKE_SOCKET_URL ?? base).origin;
 const api = `${base}/api/v1`;
 
 async function request(path, { body, cookie, token, method = body ? "POST" : "GET" } = {}) {
@@ -43,7 +44,7 @@ const { server, agentToken } = await registration.json();
 const ticketResponse = await request("/auth/socket-ticket", { cookie, method: "POST" });
 assert.equal(ticketResponse.status, 200);
 const { ticket } = await ticketResponse.json();
-const socket = io(base, {
+const socket = io(socketOrigin, {
   autoConnect: false, auth: { ticket }, transports: ["websocket"],
   reconnection: false, extraHeaders: { Origin: base },
 });
@@ -78,7 +79,7 @@ try {
   const html = await dashboard.text();
   assert.match(html, /Monitoring overview/);
   assert.match(html, /Container smoke server/);
-  console.log("Verified the container gateway, sign-in, dashboard, telemetry history, and live WebSocket.");
+  console.log("Verified registration, session, dashboard, telemetry history, and live WebSocket.");
 } finally {
   socket.disconnect();
   await request(`/servers/${server.id}`, { cookie, method: "DELETE" });

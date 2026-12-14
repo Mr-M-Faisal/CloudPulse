@@ -14,6 +14,7 @@ const schema = z.object({
   MONGODB_URI: z.string().regex(/^mongodb(?:\+srv)?:\/\/\S+$/),
   FRONTEND_URL: z.url({ protocol: /^https?$/ }).default("http://localhost:3000"),
   TRUST_SINGLE_PROXY: z.stringbool().default(false),
+  CLOUDPULSE_BEANSTALK: z.stringbool().default(false),
   JWT_SECRET: z.string().refine((value) => Buffer.byteLength(value, "utf8") >= 32),
   METRIC_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
   OFFLINE_AFTER_SECONDS: z.coerce.number().int().min(30).max(86_400).default(120),
@@ -41,5 +42,32 @@ export function loadEnv(source = process.env) {
     throw new Error(`Invalid environment configuration: ${fields.join(", ")}.`);
   }
 
-  return result.data;
+  const env = result.data;
+  if ((env.OFFLINE_EMAIL_ENABLED || env.SMTP_USER || env.SMTP_FROM) && !env.SMTP_HOST) {
+    throw new Error("Set SMTP_HOST before enabling email.");
+  }
+  if (env.NODE_ENV === "production") {
+    const origin = new URL(env.FRONTEND_URL);
+    if (origin.protocol !== "https:" || origin.origin !== env.FRONTEND_URL || origin.hostname === "localhost") {
+      throw new Error("FRONTEND_URL must be an HTTPS origin without a trailing slash.");
+    }
+    if (new Set(env.JWT_SECRET).size < 8 || /change[-_ ]?me|replace[-_ ]?with/i.test(env.JWT_SECRET)) {
+      throw new Error("Generate a random JWT_SECRET before deployment.");
+    }
+  }
+  if (env.CLOUDPULSE_BEANSTALK) {
+    if (env.NODE_ENV !== "production" || env.PORT !== 5000 || env.TRUST_SINGLE_PROXY) {
+      throw new Error("Beanstalk requires production, PORT=5000 and TRUST_SINGLE_PROXY=false.");
+    }
+    if (!URL.canParse(env.MONGODB_URI)) throw new Error("Invalid MONGODB_URI.");
+    const uri = new URL(env.MONGODB_URI);
+    if (uri.protocol !== "mongodb+srv:" || !uri.hostname.endsWith(".mongodb.net") ||
+        !/^\/[^/]+$/.test(uri.pathname) || uri.hash ||
+        [...uri.searchParams].some(([key, value]) =>
+          /^(tls|ssl)$/i.test(key) && value !== "true" ||
+          /^(tlsInsecure|tlsAllowInvalidCertificates|tlsAllowInvalidHostnames)$/i.test(key) && value !== "false")) {
+      throw new Error("Set MONGODB_URI to the Atlas SRV URI with a database name and verified TLS.");
+    }
+  }
+  return env;
 }

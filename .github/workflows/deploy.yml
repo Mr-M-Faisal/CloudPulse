@@ -153,6 +153,12 @@ jobs:
           set -euo pipefail
           : "${EB_APP:?}" "${EB_ENV:?}" "${EB_BUCKET:?}"
           [[ "$API_ORIGIN" =~ ^https://[A-Za-z0-9.-]+$ ]]
+          aws elasticbeanstalk describe-configuration-settings --application-name "$EB_APP" --environment-name "$EB_ENV" \
+            --query "ConfigurationSettings[0].OptionSettings[?Namespace=='aws:autoscaling:asg' && (OptionName=='MinSize' || OptionName=='MaxSize')].Value" \
+            --output json | jq -e 'length == 2 and all(.[]; . == "1")' || {
+              echo "::error::CloudPulse requires MinSize=MaxSize=1 until shared job and socket coordination is enabled."
+              exit 1
+            }
           label="cp-$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           key="cloudpulse/$label.zip"
           git archive --format=zip --output="$RUNNER_TEMP/backend.zip" HEAD:backend -- Procfile .platform package.json package-lock.json server.js src

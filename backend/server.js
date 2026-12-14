@@ -16,13 +16,16 @@ import { emitMetric, emitServerStatus } from "./src/sockets/metricSocket.js";
 import { createSocketServer } from "./src/sockets/socketServer.js";
 
 async function start() {
-  const env = loadEnv();
+  const env = loadEnv(process.argv.includes("--beanstalk")
+    ? { ...process.env, CLOUDPULSE_BEANSTALK: "true" }
+    : process.env);
   const cloudWatch = createCloudWatchService(env);
   const app = createApp({
     frontendUrl: env.FRONTEND_URL,
     jwtSecret: env.JWT_SECRET,
     secureCookies: env.NODE_ENV === "production",
     trustSingleProxy: env.TRUST_SINGLE_PROXY,
+    beanstalk: env.CLOUDPULSE_BEANSTALK,
     metricRetentionDays: env.METRIC_RETENTION_DAYS,
     cloudWatch,
     onMetricStored: (ownerId, reading) => emitMetric(io, ownerId, reading),
@@ -39,7 +42,7 @@ async function start() {
   const server = createServer(app);
   const io = createSocketServer(server, { frontendUrl: env.FRONTEND_URL, jwtSecret: env.JWT_SECRET });
   try {
-    server.listen(env.PORT);
+    server.listen(env.PORT, env.CLOUDPULSE_BEANSTALK ? "127.0.0.1" : undefined);
     await once(server, "listening");
   } catch (error) {
     await disconnectDatabase();

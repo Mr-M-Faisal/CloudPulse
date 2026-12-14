@@ -27,6 +27,8 @@ The server's details page shows its last telemetry receipt time after the first 
 
 ## Install on Linux with systemd
 
+For guided setup, open the registered server in CloudPulse, confirm its HTTPS API URL, and copy the setup command. Run it from the repository root on the monitored host. The hidden prompt accepts the saved token. A successful first reading activates the service. The installer can use Python 3.11 alongside the system Python on Amazon Linux 2023. For replacement instances see the [Beanstalk installation hook](../docs/AWS-Deployment.md#7-verify-live-monitoring-and-recovery).
+
 From the repository root, run the installer with an account that has sudo access. On Debian or Ubuntu, install the distribution's Python 3 and venv packages if they are missing.
 
 ```sh

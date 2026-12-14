@@ -11,13 +11,15 @@ import { createServerRoutes } from "./routes/serverRoutes.js";
 
 export function createApp({
   frontendUrl, jwtSecret, secureCookies, trustSingleProxy = false,
-  metricRetentionDays = 30, onMetricStored, cloudWatch,
+  metricRetentionDays = 30, onMetricStored, cloudWatch, beanstalk = false,
 }) {
   const app = express();
   const origin = new URL(frontendUrl).origin;
 
   app.disable("x-powered-by");
   if (trustSingleProxy) app.set("trust proxy", 1);
+  // Only nginx can reach Node, and only the ALB can reach nginx.
+  if (beanstalk) app.set("trust proxy", 2);
   app.use(cors({ origin }));
   app.use("/api/v1/health", healthRoutes);
   app.use("/api/v1", (request, response, next) => {

@@ -113,6 +113,7 @@
 
 # Repository metadata, editor settings, and operating-system files
 **/.git
+**/.amplify
 **/.github
 **/.idea
 **/.vscode

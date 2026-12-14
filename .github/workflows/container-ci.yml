@@ -23,6 +23,10 @@ jobs:
       - run: npm ci --prefix backend
       - name: Verify release rollback
         run: bash deploy/tests/rollback.sh
+      - name: Check Linux agent installation scripts
+        run: |
+          bash -n agent/install.sh
+          bash -n deploy/beanstalk-agent.sh
       - name: Start an isolated stack
         run: |
           umask 077

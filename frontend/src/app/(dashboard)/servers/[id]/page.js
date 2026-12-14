@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import MonitoringDashboard from "@/components/dashboard/MonitoringDashboard";
 import CloudWatchPanel from "@/components/servers/CloudWatchPanel";
 import LastSeen from "@/components/servers/LastSeen";
+import AgentSetup from "@/components/servers/AgentSetup";
 import RemoveServerButton from "@/components/servers/RemoveServerButton";
 import ServerStatus from "@/components/servers/ServerStatus";
 import { readProtectedApi } from "@/lib/serverApi";
@@ -49,6 +50,7 @@ export default async function ServerDetailsPage({ params }) {
           </div>
         </div>
       </section>
+      {!server.lastSeenAt && <AgentSetup id={server.id} />}
       <MonitoringDashboard serverId={server.id} />
       {server.cloudWatchAvailable && <CloudWatchPanel serverId={server.id} />}
     </div>

@@ -22,6 +22,8 @@ In Beanstalk environment properties set `NODE_ENV=production`, `PORT=5000` and `
 
 ### 4. Authorize the GitHub backend deployment
 
+Keep the ALB in append mode for forwarded addresses. Restrict instance port 80 to the ALB security group. The Beanstalk Procfile selects production checks, binds Node to loopback on 5000 and trusts two hops (nginx and ALB). Set `TRUST_SINGLE_PROXY=false`. Use an Atlas SRV URI with a database name. Grant the release role `elasticbeanstalk:DescribeConfigurationSettings` on the target environment for the single-instance release check. Use all-at-once deployments with one process and plan for brief downtime. Keep minimum and maximum capacity at one outside releases too.
+
 Create a private S3 bucket in the Beanstalk region for release bundles. The environment's instance profile needs read access to its `cloudpulse/*` objects. Configure GitHub's OIDC provider in IAM with audience `sts.amazonaws.com`. Create a deployment role with `sts:AssumeRoleWithWebIdentity` trust restricted by exact audience and subject `repo:Mr-M-Faisal/CloudPulse:environment:aws-production`. Restrict the GitHub environment to `main`. [GitHub OIDC configuration](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws)
 
 Grant the role S3 upload/read access to that release prefix and Beanstalk permissions to create an application version, update the CloudPulse environment and describe environments. Scope writes to CloudPulse's application, application versions and environment. Grant any required dependent read permissions for those resources. In **GitHub → Settings → Environments → aws-production**, create these environment variables:
@@ -52,6 +54,18 @@ Create an **AWS Amplify Gen 3** app in Stockholm, connect the GitHub repository,
 Connect the dashboard hostname to the Amplify production environment and complete DNS and certificate validation. Trigger a build of the same revision as the backend. Rebuild after changing a public URL. The browser signs in through the dashboard's same-origin API rewrite and connects directly to the backend for Socket.IO. The frontend needs only the public endpoint settings. [Amplify Next.js deployment](https://docs.aws.amazon.com/amplify/latest/userguide/ssr-amplify-support.html) · [Monorepo root and deployment settings](https://docs.aws.amazon.com/amplify/latest/userguide/amplify-gen3-vs-amplify-hosting.html)
 
 ### 7. Verify live monitoring and recovery
+
+On staging, install backend dependencies and run the following from the repository root. Use the two real staging origins. This creates a synthetic account and removes the temporary registered server after the check. The account remains in the staging database.
+
+```sh
+CLOUDPULSE_SMOKE_URL=https://cloudpulse.example.com \
+CLOUDPULSE_SMOKE_SOCKET_URL=https://api.cloudpulse.example.com \
+node backend/scripts/container-smoke.mjs
+```
+
+For automatic installation on a single monitored Beanstalk host, copy the tracked contents of the CloudPulse agent directory (including .env.example) into `cloudpulse-agent/` in the monitored app bundle. Copy [the hook](../deploy/beanstalk-agent.sh) to `.platform/hooks/postdeploy/90-cloudpulse.sh` in that same bundle. Use Amazon Linux 2023 with AWS CLI and permission for the instance profile to read one Secrets Manager JSON secret. Store the three strings `CLOUDPULSE_API_URL`, `SERVER_ID`, `AGENT_TOKEN` there. Set `CLOUDPULSE_AGENT_SECRET_ARN` to its ARN. Test on staging before replacing an instance. The hook runs as root and failure can interrupt an application rollout. Use separate registrations for concurrent hosts.
+
+Before promotion, test an Atlas snapshot restore in an isolated cluster following the [restore exercise](Database-Schema.md). Configure a verified SMTP sender and authenticated relay, trigger a controlled staging incident and recovery, and confirm both messages and the incident delivery status. Keep offline email disabled until the relay is configured.
 
 Open `/api/v1/health` on both domains. Sign in on the dashboard and refresh a protected page to verify the session survives server rendering. Register Smart Safar in the production dashboard, save the one-time token privately, and set the agent's API URL, server ID and token on the Smart Safar EC2 instance. Use the [agent instructions](../agent/README.md) to send one reading and then run continuously. Verify **Online**, a recent timestamp, and updates without refreshing. Add the Amplify-hosted Smart Safar URL as a website monitor to verify availability separately.
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { Copy } from "lucide-react";
+import AgentSetup from "./AgentSetup";
 import Link from "next/link";
 import { useState } from "react";
 import { apiErrorMessage } from "@/lib/axios";
@@ -52,6 +53,7 @@ export default function AddServerForm() {
           <Link className="action action-primary" href={`/servers/${registration.server.id}`}>View server</Link>
         </div>
         {copyStatus && <p role="status" className="text-sm text-muted">{copyStatus}</p>}
+        <AgentSetup id={registration.server.id} />
       </div>
     );
   }
