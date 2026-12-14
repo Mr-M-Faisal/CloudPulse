@@ -1,49 +1,127 @@
 # CloudPulse
 
-CloudPulse is an infrastructure monitoring and alerting platform. This repository contains the Next.js frontend, the Express API, and the Linux monitoring agent.
+CloudPulse monitors Linux servers, public websites, and APIs. Its dashboard shows live resource usage alongside endpoint availability, response times, and incident history. You can start with a URL check and add a server agent when you need to investigate what happened on the host.
 
-## Phase 1 foundation
+[Quick start](#quick-start) · [First monitor](#your-first-monitor) · [API reference](docs/API-Documentation.md) · [AWS deployment](docs/AWS-Deployment.md) · [Troubleshooting](#troubleshooting)
 
-- `frontend/` contains the JavaScript Next.js App Router app and a service status page.
-- `backend/` contains the Express API, validated environment configuration, and the Mongoose connection.
-- `agent/` contains the Python monitoring agent for Linux servers.
-- `docker-compose.yml` starts a local MongoDB instance. The frontend and API run separately during development.
+## What can I monitor?
 
-## Phase 2 identity
+| Question | Where to start | What you get |
+| --- | --- | --- |
+| Is my website responding? | **Monitors** → add a public URL you have permission to check | HTTP status, latency, last check, and the 30 most recent results |
+| Is my API healthy? | Add a separate monitor for its public health endpoint | An incident after a configurable number of failed checks |
+| Is the host overloaded? | **Servers** → register a host and connect its Python agent | CPU, memory, disk, uptime, and network throughput |
+| When did the problem begin? | **Alerts** → define a threshold, then open **Incidents** | Open and resolved events, acknowledgements, and email delivery status |
 
-Create an account, sign in, and open **Servers** to register a Linux server. Save the server ID and its one-time agent token for agent setup. A newly registered server shows **Pending setup** until the first reading. You can view and remove your own servers. [API documentation](docs/API-Documentation.md)
+## Quick start
 
-## Phase 3 telemetry
-
-Set up the [Python agent](agent/README.md) with the server credentials. The API stores authenticated readings in MongoDB and updates the server's last-seen time. Users can retrieve recent readings for their own servers through the API. Set `METRIC_RETENTION_DAYS` in `backend/.env` to change the default 30-day retention for new readings.
-
-## Phase 4 monitoring dashboard
-
-Open **Overview** and select a server, or open the server's detail page. Use the history controls to view the last hour, 6 hours, 24 hours, or 7 days of CPU, memory, disk, uptime, and network throughput. The latest readings update over Socket.IO and history reloads after a reconnection.
-
-## Phase 5 monitoring and alerts
-
-- Open **Monitors** to check an authorized public website or API. Set the interval, expected HTTP status, and number of failed checks needed to open an incident.
-- Open **Alerts** to set CPU, memory, or disk thresholds for a registered server. Rules evaluate consecutive readings received after the rule was enabled or changed.
-- Open **Incidents** to see open and resolved events, acknowledge an active incident, and check email delivery status.
-
-The backend runs the scheduled jobs while the API is running. Servers that have sent telemetry are marked offline after `OFFLINE_AFTER_SECONDS` without a reading. The default is 120 seconds. A new reading restores the server to online and the offline check resolves its incident.
-
-Set `SMTP_HOST`, `SMTP_PORT`, and `SMTP_FROM` in `backend/.env` to enable email delivery. Set `SMTP_USER` and `SMTP_PASS` together if the relay requires authentication. Select the email option on each alert rule or monitor. Set `OFFLINE_EMAIL_ENABLED=true` to send offline and recovery emails. Delivery uses the account email address. The worker uses implicit TLS on port 465 and requires STARTTLS for remote relays on other ports by default.
-
-## Phase 6 containers and release workflow
-
-The full Compose stack runs the frontend, API, MongoDB, and an HTTP gateway. After configuring a local `JWT_SECRET` in `backend/.env`, start the stack from the repository root.
+Install Docker with Compose 2.30+ and Node.js 22.13+ for the commands below. Run these PowerShell commands from the repository root. The setup generates a signing key only when the template's key is empty.
 
 ```powershell
+if (!(Test-Path backend/.env)) { Copy-Item backend/.env.example backend/.env }
+node -e "const fs=require('node:fs'), p='backend/.env', s=fs.readFileSync(p,'utf8'); if (/^JWT_SECRET=[ \t]*$/m.test(s)) fs.writeFileSync(p,s.replace(/^JWT_SECRET=[ \t]*$/m,'JWT_SECRET='+require('node:crypto').randomBytes(48).toString('hex')))"
 docker compose --profile full up --build -d --wait
+Invoke-RestMethod http://localhost:8080/api/v1/health
 ```
 
-Open [the local stack](http://localhost:8080). To send an agent reading to this development stack, use `http://localhost:8080/api/v1` on the same host.
+Open [CloudPulse on localhost](http://localhost:8080) and create an account. The health check should report `status: ok` and `database: connected`. The full stack uses its own MongoDB volume. Stop it with `docker compose --profile full down` to keep the data for the next run.
 
-GitHub Actions tests each component. The release workflow also tests the container stack, publishes commit-tagged images to GHCR, and can deploy verified image digests to a configured Linux host. See the [deployment guide](docs/Deployment-Guide.md) for release, rollback, and optional AWS setup.
+## Your first monitor
 
-For Amplify, Elastic Beanstalk and MongoDB Atlas, follow the [AWS deployment walkthrough](docs/AWS-Deployment.md). GitHub Actions deploys the backend and Amplify builds the frontend from Git.
+1. Open **Monitors** and enter a name and a public HTTPS URL you control. Confirm permission to check it.
+2. Start with **60 seconds**, **2 failed checks**, and **Any 2xx response**. Choose an exact HTTP status if your service has a stricter health contract. Redirects count as responses from the original endpoint.
+3. Save the monitor. After the first scheduled check, review **Response**, **Latency**, and **Show recent checks**.
+4. To receive notifications, configure SMTP on the backend and enable email for the monitor. Keep the API running so checks continue.
+
+### Connect a Linux server
+
+Register a server under **Servers** and save its ID and one-time agent token privately. In **Connect the Linux agent**, confirm the CloudPulse API address and copy the setup command. Run it from a CloudPulse checkout on the host you want to measure. The installer prompts privately for the token, sends a test reading, and starts a systemd service after successful delivery.
+
+- Use Python 3.10+ with venv and pip. For manual installation or a one-shot check, follow the [agent instructions](agent/README.md).
+- A remote agent needs a reachable HTTPS API ending in `/api/v1`. On the same host as the local Docker gateway, use `http://localhost:8080/api/v1` with the manual setup.
+- The agent reports every 30 seconds by default. The first reading changes **Pending setup** to **Online**. After 120 seconds without readings, the offline job can open an incident. The next reading restores online status.
+- Select **1 hour**, **6 hours**, **24 hours**, or **7 days** to inspect history. Network throughput needs two consecutive intervals of cumulative byte counters.
+
+For a sample alert, choose **Alerts** and set CPU usage to **85%** for **3 consecutive readings**. When three qualifying samples arrive, CloudPulse opens an incident. A reading below the threshold resolves it. Acknowledging the incident records when you reviewed it while monitoring continues.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Browser[Browser] -->|HTTPS| Web[Next.js dashboard]
+    Web -->|REST API| API[Express and scheduled jobs]
+    Agent[Linux agent] -->|POST /api/v1/metrics| API
+    API -->|Socket.IO| Browser
+    API <--> DB[(MongoDB)]
+    API -->|HTTP checks| Sites[Websites and APIs]
+    API -->|Optional SMTP| Mail[Email relay]
+    API -->|Optional CPU history| CW[AWS CloudWatch]
+```
+
+| Directory | Technologies and responsibilities |
+| --- | --- |
+| [frontend](frontend/) | Next.js App Router, React, JavaScript, Tailwind CSS, Axios, Recharts, Three.js, and Socket.IO client |
+| [backend](backend/) | Node.js, Express, Mongoose, Zod, bcrypt, JWT, Socket.IO, node-cron, and Nodemailer |
+| [agent](agent/) | Python and psutil collect host metrics and send authenticated samples |
+| [deploy](deploy/) | Docker Compose, Caddy, release rollback, and the Beanstalk agent hook |
+| [Workflows](.github/workflows/) | Component CI, container smoke tests, image publishing, and deployment |
+
+See the [architecture notes](docs/Architecture.md) and [database schema](docs/Database-Schema.md) for storage, data flow, and recovery details.
+
+## APIs and integrations
+
+The REST API accepts JSON under `/api/v1`. Use `http://localhost:8080/api/v1` through Docker or `http://localhost:5000/api/v1` for the standalone backend. Paths below are relative to that base.
+
+| Purpose | Endpoints | Authentication |
+| --- | --- | --- |
+| Readiness | `GET /health` | Public |
+| Accounts | `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `POST /auth/logout` | Registration and login issue an HTTP-only session cookie |
+| Servers | `GET` and `POST /servers`, `GET` and `DELETE /servers/:id` | Owner session |
+| Agent ingestion | `POST /metrics` | Server-specific bearer token |
+| History | `GET /servers/:id/metrics`, `GET /servers/:id/metrics/chart?range=6h` | Owner session |
+| Endpoint checks | `GET` and `POST /monitors`, `PATCH` and `DELETE /monitors/:id`, `GET /monitors/:id/checks` | Owner session |
+| Alert rules | `GET` and `POST /alerts`, `PATCH` and `DELETE /alerts/:id` | Owner session |
+| Incidents | `GET /incidents?status=open`, `PATCH /incidents/:id/acknowledge` | Owner session |
+| Live updates | `POST /auth/socket-ticket` | Session cookie, then a short-lived Socket.IO ticket |
+| EC2 metrics | `GET /servers/:id/cloudwatch` | Owner session and an optional AWS binding |
+
+**Example monitor request** — send this JSON to `POST /api/v1/monitors` with your session cookie. Replace the sample URL with an endpoint you are authorized to check.
+
+```json
+{
+  "name": "Public API",
+  "url": "https://api.example.com/health",
+  "authorized": true,
+  "intervalSeconds": 60,
+  "failureThreshold": 2,
+  "expectedStatus": 200
+}
+```
+
+- **Socket.IO** delivers `metric:updated` and `server:status` on the authenticated connection. The dashboard refreshes history after reconnecting.
+- **CloudWatch** uses the AWS SDK's `GetMetricStatistics` operation to read average EC2 CPU utilization for explicitly mapped instances. Agent readings drive server alerts and offline detection.
+- **SMTP** delivers incident and recovery messages to the account email. Configure `SMTP_HOST`, `SMTP_PORT`, and `SMTP_FROM`, plus `SMTP_USER` and `SMTP_PASS` together for authenticated relays. Set `OFFLINE_EMAIL_ENABLED=true` for offline and recovery emails.
+- **MongoDB** stores accounts, server registrations, samples, checks, rules, and incidents. `METRIC_RETENTION_DAYS` defaults to 30 for new samples. Endpoint check history expires after 30 days.
+
+The [full API reference](docs/API-Documentation.md) includes payloads, pagination, response codes, rate limits, and retry behavior.
+
+## Deploy to production
+
+For AWS, use [the deployment walkthrough](docs/AWS-Deployment.md) to configure MongoDB Atlas, Secrets Manager, GitHub OIDC, and the two HTTPS origins. Amplify Gen 3 builds `frontend/` from Git. In **Actions → Release and deploy**, choose `main`, check **deploy**, and select **beanstalk** to release the backend after CI passes.
+
+The Beanstalk configuration uses Node.js 24 and port `5000` behind nginx and the load balancer. Keep minimum and maximum capacity at **one instance**. Scheduled jobs and live connections currently depend on a single backend process. Verify sign-in, live readings, email delivery, and a database restore in staging before going live.
+
+For a standalone Linux host, the [Compose deployment guide](docs/Deployment-Guide.md) covers GHCR images, Caddy HTTPS, and rollback. Keep database credentials, signing secrets, agent tokens, and SMTP passwords in private configuration. Only public addresses belong in `NEXT_PUBLIC_*` variables.
+
+## Troubleshooting
+
+| Symptom | First check |
+| --- | --- |
+| **Up**, but recent checks fail to load | Check the dashboard's API connection and session. The last recorded HTTP result describes the monitored URL. |
+| **Live** with empty charts | Live describes the socket connection. Check **Last seen** and run the agent once to verify delivery. |
+| **Pending setup** | Confirm that the server ID and agent token belong to the same CloudPulse installation as the API URL. |
+| Health returns HTTP 503 | Check MongoDB availability, the connection string, and the Atlas network access list. |
+| No notification email | Check SMTP settings, the rule's email option, and delivery status under **Incidents**. |
 
 ## Run locally
 
@@ -57,7 +135,7 @@ docker compose up -d --wait mongo
 
 If you already have a local MongoDB server or a MongoDB Atlas cluster, set `MONGODB_URI` in `backend/.env` to its connection string and skip the Compose command. Keep the connection string in the backend environment.
 
-For a new setup or an upgrade from Phase 1, generate a signing secret with `node -e "console.log(require('node:crypto').randomBytes(48).toString('hex'))"` and set it as `JWT_SECRET` in `backend/.env`. Keep the existing value across restarts so active sessions stay valid.
+For a new setup, generate a signing secret with `node -e "console.log(require('node:crypto').randomBytes(48).toString('hex'))"` and set it as `JWT_SECRET` in `backend/.env`. Keep the existing value across restarts so active sessions stay valid.
 
 Start the API in a terminal.
 
