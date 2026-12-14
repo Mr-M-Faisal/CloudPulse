@@ -1,0 +1,23 @@
+version: 0.2
+
+phases:
+  build:
+    commands:
+      - |
+        set -eu
+        cd "$CODEBUILD_SRC_DIR/backend"
+        for file in Procfile server.js package.json package-lock.json src/app.js .platform/nginx/conf.d/elasticbeanstalk/01_socket.conf; do
+          test -s "$file" || { echo "Missing backend/$file"; exit 1; }
+        done
+        node --check server.js
+
+artifacts:
+  base-directory: backend
+  discard-paths: no
+  files:
+    - Procfile
+    - server.js
+    - package.json
+    - package-lock.json
+    - 'src/**/*'
+    - '.platform/**/*'
