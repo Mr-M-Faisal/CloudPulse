@@ -7,7 +7,7 @@
 		X-Frame-Options SAMEORIGIN
 	}
 
-	@api path /api/v1 /api/v1/* /socket.io /socket.io/*
+	@api path /api/v1 /api/v1/* /socket.io /socket.io/* /install.sh /agent/releases/*
 	handle @api {
 		reverse_proxy backend:5000
 	}

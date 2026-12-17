@@ -16,6 +16,11 @@ app_dir=/opt/cloudpulse-agent
 config_dir=/etc/cloudpulse-agent
 env_file="$config_dir/agent.env"
 
+if [[ -L $app_dir/current ]]; then
+    echo "Managed agent detected. Use the replacement command from CloudPulse." >&2
+    exit 1
+fi
+
 python_bin=python3
 if ! python3 -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null; then
     python_bin=python3.11

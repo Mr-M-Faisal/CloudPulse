@@ -11,7 +11,13 @@ Local base URL is `http://localhost:5000/api/v1`. From the browser, use the fron
 | POST | `/auth/socket-ticket` | Session cookie | `200`, `{ ticket }` for the Socket.IO handshake |
 | POST | `/auth/logout` | Session cookie if present | `204`, browser session cookie cleared |
 | GET | `/servers` | Session cookie | `200`, `{ servers }` |
-| POST | `/servers` | Session cookie, `name`, `hostname` | `201`, `{ server, agentToken }` |
+| POST | `/servers` | Session cookie, `name`, optional `hostname` and `provider` | `201`, `{ server }` |
+| POST | `/servers/:id/enrollment` | Owner session, `{}` or explicit `{"replace":true}` | 201 command, scriptUrl, expiresAt, no-store |
+| GET | `/servers/:id/installation-status` | Owner session | 200 server and setup state |
+| DELETE | `/servers/:id/enrollment` | Owner session | 204 cancel staged access |
+| DELETE | `/servers/:id/agent` | Owner session | 204 revoke active and pending access |
+| POST | `/agent/enroll` | Installer only, setup bearer and serverId, no cookies or browser headers | 201 permanent agent credential |
+| POST | `/agent/installation-status` | Setup or staged bearer, serverId and state failed | 204 invalidate incomplete setup |
 | GET | `/servers/:id` | Session cookie | `200`, `{ server }` |
 | DELETE | `/servers/:id` | Session cookie | `204` |
 | POST | `/metrics` | Agent bearer token and metrics payload | `201` for a new sample or `200` for a retry |
@@ -32,7 +38,7 @@ Local base URL is `http://localhost:5000/api/v1`. From the browser, use the fron
 
 A user contains `id`, `name`, and `email`. Account emails are normalized to lowercase. Passwords must have at least 12 characters and fit within 72 UTF‑8 bytes. The session cookie lasts 12 hours. Sign-out clears it in that browser.
 
-A server contains `id`, `name`, `hostname`, `status`, `lastSeenAt`, and `createdAt`. The `hostname` field accepts a hostname or IP address. New servers have status `pending` and a null `lastSeenAt`. A valid reading sets the status to `online` and records the API receipt time. The create response is the only response that includes the agent token. Keep this token out of logs and shared files.
+A server contains `id`, `name`, `hostname`, `status`, `lastSeenAt`, and `createdAt`. The `hostname` field accepts a hostname or IP address. New servers have status `pending` and a null `lastSeenAt`. A valid reading sets the status to `online` and records the API receipt time. Only the installer can exchange a code. See [agent architecture](Agent-Architecture.md). Public downloads outside the API prefix are GET /install.sh and GET /agent/releases/:version/install.sh or agent.zip. Unbundled versions are unavailable.
 
 Errors use `{ message }`. Protected endpoints return `401` for a missing or invalid session. Server details and deletion return `404` for an unknown server or a server owned by another account. Duplicate email registration returns `409`. Failed authentication requests can return `429`. Phase 2 rate limits use the API's connection address and in-process counters, so proxied login attempts can share a limit.
 
@@ -47,7 +53,7 @@ Send `Authorization: Bearer <agent-token>` and the following JSON fields.
 | `cpuUsage`, `memoryUsage`, `diskUsage` | Percentages from 0 to 100 |
 | `networkBytesSent`, `networkBytesReceived` | Nonnegative cumulative byte counters |
 | `uptimeSeconds` | Nonnegative whole seconds |
-| `hostname`, `os` | Optional reported host and OS strings |
+| `hostname`, `os`, `agentVersion` | Optional reported host, OS and version strings |
 
 Invalid or mismatched credentials return `401`. A successful submission returns `{ "status": "stored" }`. After the first submission, the same server ID and timestamp return `{ "status": "duplicate" }` and retain the original reading and receipt time. The API allows up to 30 submissions per minute per registered server. Samples more than five minutes ahead of API time or older than the configured retention window return `400`.
 

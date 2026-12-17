@@ -7,6 +7,8 @@ import { setTimeout as delay } from "node:timers/promises";
 import mongoose from "mongoose";
 import { io as connectToSocket } from "socket.io-client";
 import { createApp } from "../../src/app.js";
+import { Server as RegisteredServer } from "../../src/models/Server.js";
+import { generateAgentToken } from "../../src/utils/generateAgentToken.js";
 import { Metric } from "../../src/models/Metric.js";
 import { User } from "../../src/models/User.js";
 import { emitMetric } from "../../src/sockets/metricSocket.js";
@@ -80,7 +82,11 @@ test("agent ingestion, history, and live updates preserve server ownership", {
   async function createServer(cookie, name) {
     const response = await request("/servers", { cookie, body: { name, hostname: "worker.example.test" } });
     assert.equal(response.status, 201);
-    return response.json();
+    // Seed an already-installed legacy agent without giving a browser its key.
+    const { server } = await response.json();
+    const { token, hash } = generateAgentToken();
+    await RegisteredServer.updateOne({ _id: server.id }, { agentTokenHash: hash });
+    return { server, agentToken: token };
   }
 
   async function socketTicket(cookie) {

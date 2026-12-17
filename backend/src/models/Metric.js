@@ -11,6 +11,7 @@ const metricSchema = new mongoose.Schema({
   networkBytesSent: { type: Number, required: true, min: 0 },
   networkBytesReceived: { type: Number, required: true, min: 0 },
   uptimeSeconds: { type: Number, required: true, min: 0 },
+  agentVersion: String,
   hostname: String,
   os: String,
 }, { versionKey: false });

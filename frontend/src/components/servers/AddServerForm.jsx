@@ -1,80 +1,69 @@
 "use client";
 
-import { Copy } from "lucide-react";
-import AgentSetup from "./AgentSetup";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { useState } from "react";
+import { ArrowRight, X } from "lucide-react";
 import { apiErrorMessage } from "@/lib/axios";
 import { registerServer } from "@/services/serverService";
+import { SetupSteps } from "./AgentSetup";
+
+const providers = ["Amazon Web Services", "Microsoft Azure", "Google Cloud Platform",
+  "DigitalOcean", "Other VPS", "Local Linux Server", "Other"];
 
 export default function AddServerForm() {
-  const [registration, setRegistration] = useState(null);
+  const router = useRouter();
+  const dialog = useRef(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [copyStatus, setCopyStatus] = useState("");
+
+  useEffect(() => {
+    dialog.current.showModal();
+  }, []);
 
   async function submit(event) {
     event.preventDefault();
     const details = Object.fromEntries(new FormData(event.currentTarget));
     setError("");
     setBusy(true);
-
     try {
-      setRegistration(await registerServer(details));
+      const { server } = await registerServer(details);
+      // Only a navigation hint. The command never goes into browser storage.
+      try { sessionStorage.setItem("newServer", server.id); } catch { /* Manual generation remains available. */ }
+      router.replace("/servers/" + server.id);
     } catch (error) {
-      setError(apiErrorMessage(error, "Could not register the server. Try again."));
-    } finally {
+      setError(apiErrorMessage(error, "Could not register the server. Check Servers before retrying."));
       setBusy(false);
     }
   }
 
-  async function copyToken() {
-    try {
-      await navigator.clipboard.writeText(registration.agentToken);
-      setCopyStatus("Agent token copied.");
-    } catch {
-      setCopyStatus("Select the token field and copy it manually.");
-    }
-  }
-
-  if (registration) {
-    return (
-      <div className="panel mt-5 grid gap-4 p-6 sm:p-8">
-        <h1 className="text-3xl font-semibold tracking-tight">Server registered</h1>
-        <p className="text-muted">Save the agent token securely. CloudPulse shows it only when you register the server.</p>
-        <label className="field">
-          Agent token
-          <input value={registration.agentToken} className="w-full font-mono" spellCheck={false} readOnly onFocus={(event) => event.target.select()} />
-        </label>
-        <div className="flex flex-wrap gap-3">
-          <button className="action action-secondary" type="button" onClick={copyToken}>
-            <Copy size={16} aria-hidden="true" /> Copy token
-          </button>
-          <Link className="action action-primary" href={`/servers/${registration.server.id}`}>View server</Link>
-        </div>
-        {copyStatus && <p role="status" className="text-sm text-muted">{copyStatus}</p>}
-        <AgentSetup id={registration.server.id} />
-      </div>
-    );
-  }
-
   return (
-    <div className="panel mt-5 p-6 sm:p-8">
-      <h1 className="text-3xl font-semibold tracking-tight">Register server</h1>
-      <form onSubmit={submit} method="post" className="mt-6 grid gap-4">
-        <label className="field">
-          Server name
-          <input name="name" maxLength={100} placeholder="Production worker" required />
+    <dialog ref={dialog} aria-labelledby="register-title" onCancel={() => router.replace("/servers")}
+      className="panel m-auto w-[min(34rem,94vw)] bg-surface p-5 text-ink backdrop:bg-black/70 sm:p-8">
+      <div className="flex items-center justify-between">
+        <h1 id="register-title" className="text-3xl font-semibold tracking-tight">Add server</h1>
+        <Link aria-label="Close" href="/servers"><X size={20} /></Link>
+      </div>
+      <SetupSteps step={1} />
+      <form onSubmit={submit} method="post" className="grid gap-4">
+        <label className="field">Server name
+          <input name="name" maxLength={100} placeholder="Smart Safar Production" required />
         </label>
-        <label className="field">
-          Hostname or IP address
-          <input name="hostname" maxLength={253} autoCapitalize="none" spellCheck={false} placeholder="worker-01.example.com" required />
+        <label className="field">Cloud provider (optional)
+          <select name="provider"><option value="">Choose a provider</option>
+            {providers.map(name => <option key={name}>{name}</option>)}
+          </select>
         </label>
+        <label className="field">Hostname or IP address (optional)
+          <input name="hostname" maxLength={253} autoCapitalize="none" spellCheck={false} placeholder="Detect automatically" />
+        </label>
+        <p className="text-sm text-muted">Private hosts work too. Your server only needs outbound HTTPS access.</p>
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-        <button className="action action-primary justify-self-start" disabled={busy}>
-          {busy ? "Registering…" : "Register server"}
+        <button className="action action-primary" disabled={busy}>
+          {busy ? "Registering…" : "Continue to Installation"} <ArrowRight size={16} />
         </button>
+        <Link href="/monitors" className="text-sm text-brand">Only checking a website or API? Create a URL monitor instead.</Link>
       </form>
-    </div>
+    </dialog>
   );
 }

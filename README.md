@@ -35,7 +35,9 @@ Open [CloudPulse on localhost](http://localhost:8080) and create an account. The
 
 ### Connect a Linux server
 
-Register a server under **Servers** and save its ID and one-time agent token privately. In **Connect the Linux agent**, confirm the CloudPulse API address and copy the setup command. Run it from a CloudPulse checkout on the host you want to measure. The installer prompts privately for the token, sends a test reading, and starts a systemd service after successful delivery.
+Open **Servers → Add Server**, enter a name and select **Continue to Installation**. Copy the single-use command and run it in the target Linux terminal. The dashboard detects the first real reading. No Git checkout or manual token entry is needed. This release candidate requires a verified public HTTPS backend and host testing before rollout.
+
+[Installation and EC2 guide](docs/One-Command-Agent-Installation.md) · [Agent architecture](docs/Agent-Architecture.md) · [Troubleshooting](docs/Agent-Troubleshooting.md) · [Deployment and rollback](docs/Agent-Deployment.md)
 
 - Use Python 3.10+ with venv and pip. For manual installation or a one-shot check, follow the [agent instructions](agent/README.md).
 - A remote agent needs a reachable HTTPS API ending in `/api/v1`. On the same host as the local Docker gateway, use `http://localhost:8080/api/v1` with the manual setup.
@@ -77,6 +79,7 @@ The REST API accepts JSON under `/api/v1`. Use `http://localhost:8080/api/v1` th
 | Readiness | `GET /health` | Public |
 | Accounts | `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `POST /auth/logout` | Registration and login issue an HTTP-only session cookie |
 | Servers | `GET` and `POST /servers`, `GET` and `DELETE /servers/:id` | Owner session |
+| Agent installation | `POST /servers/:id/enrollment`, `POST /agent/enroll` | Owner session issues a one-use code. Only the installer receives the agent key. |
 | Agent ingestion | `POST /metrics` | Server-specific bearer token |
 | History | `GET /servers/:id/metrics`, `GET /servers/:id/metrics/chart?range=6h` | Owner session |
 | Endpoint checks | `GET` and `POST /monitors`, `PATCH` and `DELETE /monitors/:id`, `GET /monitors/:id/checks` | Owner session |
@@ -119,7 +122,7 @@ For a standalone Linux host, the [Compose deployment guide](docs/Deployment-Guid
 | --- | --- |
 | **Up**, but recent checks fail to load | Check the dashboard's API connection and session. The last recorded HTTP result describes the monitored URL. |
 | **Live** with empty charts | Live describes the socket connection. Check **Last seen** and run the agent once to verify delivery. |
-| **Pending setup** | Confirm that the server ID and agent token belong to the same CloudPulse installation as the API URL. |
+| **Pending setup** | Check the terminal and the service logs. Generate a new setup command if the old one expired. |
 | Health returns HTTP 503 | Check MongoDB availability, the connection string, and the Atlas network access list. |
 | No notification email | Check SMTP settings, the rule's email option, and delivery status under **Incidents**. |
 

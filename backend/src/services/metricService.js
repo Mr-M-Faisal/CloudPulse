@@ -42,9 +42,22 @@ export async function ingestMetric(agent, { serverId, timestamp, ...readings }, 
   }
 
   const stored = !result.lastErrorObject.updatedExisting;
-  const server = await Server.findOneAndUpdate(agent, {
+  // A concurrent first delivery may already have promoted this same key.
+  const credential = !stored && agent.pendingTokenHash
+    ? { _id: agent._id, $or: [{ pendingTokenHash: agent.pendingTokenHash }, { agentTokenHash: agent.pendingTokenHash }] }
+    : agent;
+  const server = await Server.findOneAndUpdate(credential, {
     $max: { lastSeenAt: result.value.receivedAt },
-    ...(stored && { $set: { status: "online" } }),
+    ...(stored && { $set: {
+      status: "online",
+      detectedHostname: readings.hostname,
+      os: readings.os,
+      ...(agent.pendingTokenHash && {
+        agentTokenHash: agent.pendingTokenHash, installedAt: new Date(now),
+        setupState: "connected", agentVersion: readings.agentVersion || "unknown",
+      }),
+    } }),
+    ...(stored && agent.pendingTokenHash && { $unset: { pendingTokenHash: 1, setupId: 1, setupExpiresAt: 1 } }),
   }, { projection: { owner: 1, lastSeenAt: 1, updatedAt: 1 }, returnDocument: "after" }).lean();
   if (!server) {
     throw new HttpError(401, "Invalid agent credentials.");

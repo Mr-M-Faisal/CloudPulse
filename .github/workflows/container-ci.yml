@@ -31,6 +31,7 @@ jobs:
         run: |
           umask 077
           printf 'JWT_SECRET=%s\n' "$(openssl rand -hex 48)" > backend/.env
+          echo 'PUBLIC_API_URL=https://localhost/api/v1' >> backend/.env
           docker compose --profile full up --build -d --wait --wait-timeout 150
       - name: Verify dashboard, API, and WebSocket
         run: node backend/scripts/container-smoke.mjs

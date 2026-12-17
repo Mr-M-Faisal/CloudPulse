@@ -1,6 +1,7 @@
 import json
 import ssl
 import time
+from http.client import HTTPException
 from collections.abc import Callable
 from http import HTTPStatus
 from urllib.error import HTTPError, URLError
@@ -40,7 +41,7 @@ class MetricClient:
             headers={
                 "Authorization": f"Bearer {self._config.agent_token}",
                 "Content-Type": "application/json",
-                "User-Agent": "CloudPulse-Agent/0.1",
+                "User-Agent": "CloudPulse-Agent/" + payload.get("agentVersion", "0.1"),
             },
             method="POST",
         )
@@ -74,5 +75,5 @@ class MetricClient:
             if isinstance(error.reason, ssl.SSLCertVerificationError):
                 raise DeliveryError("TLS certificate verification failed.") from None
             raise DeliveryError("Could not connect to the CloudPulse API.", retryable=True) from None
-        except OSError:
+        except (OSError, HTTPException):
             raise DeliveryError("The connection to the CloudPulse API ended unexpectedly.", retryable=True) from None

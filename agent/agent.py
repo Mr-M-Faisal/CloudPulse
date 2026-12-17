@@ -1,5 +1,6 @@
 import argparse
 import logging
+import os
 import signal
 import time
 from datetime import datetime, timezone
@@ -13,6 +14,9 @@ from collectors.network import network_usage
 from collectors.system import system_info
 from config import AgentConfig, ConfigError, load_config
 from services.api_client import DeliveryError, DeliveryInterrupted, MetricClient
+
+version_file = Path(__file__).with_name("VERSION")
+VERSION = version_file.read_text().strip() if version_file.is_file() else None
 
 logger = logging.getLogger("cloudpulse-agent")
 
@@ -28,6 +32,7 @@ def collect(config: AgentConfig) -> dict:
         "networkBytesSent": sent,
         "networkBytesReceived": received,
         **system_info(),
+        **({"agentVersion": VERSION} if VERSION else {}),
         "timestamp": datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
     }
 
@@ -55,6 +60,10 @@ def run(config: AgentConfig, stop: Event, *, once: bool = False) -> int:
             if once:
                 return 1
         else:
+            if not once and os.environ.get("RUNTIME_DIRECTORY") == "/run/cloudpulse-agent":
+                marker = Path("/run/cloudpulse-agent/delivered")
+                if not marker.exists():
+                    marker.touch()
             if once:
                 logger.info("Metric delivered.")
                 return 0

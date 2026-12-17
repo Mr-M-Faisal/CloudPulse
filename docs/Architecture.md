@@ -12,7 +12,7 @@ In the backend, `server.js` validates its environment and starts the database co
 
 Next.js proxies browser requests under `/api/v1` to Express so the browser and its session cookie share an origin. Express authenticates users with bcrypt password hashes and a signed JWT in an HTTP-only cookie. The Next.js dashboard also verifies the current session with Express before rendering.
 
-MongoDB enforces unique account emails. Server records carry an owner ID and a SHA-256 hash of the agent token. The Express services scope every server read and delete by the authenticated owner. Registration returns the raw token once and marks the server pending setup.
+MongoDB enforces unique account emails. Server records carry an owner ID and a SHA-256 hash of the agent token. The Express services scope every server read and delete by the authenticated owner. Registration creates a pending server. A [one-time installation command](Agent-Architecture.md) connects the agent.
 
 ## Phase 3 telemetry
 

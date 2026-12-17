@@ -30,7 +30,7 @@ export default async function ServerDetailsPage({ params }) {
           <dl className="mt-6 grid gap-5 text-sm sm:grid-cols-2 lg:grid-cols-4">
             <div>
               <dt className="text-muted">Hostname</dt>
-              <dd className="mt-1 wrap-anywhere">{server.hostname}</dd>
+              <dd className="mt-1 wrap-anywhere">{server.hostname || "Auto-detect on connection"}</dd>
             </div>
             <div>
               <dt className="text-muted">Registered</dt>
@@ -50,8 +50,8 @@ export default async function ServerDetailsPage({ params }) {
           </div>
         </div>
       </section>
-      {!server.lastSeenAt && <AgentSetup id={server.id} />}
-      <MonitoringDashboard serverId={server.id} />
+      <AgentSetup server={server} />
+      <MonitoringDashboard key={server.installedAt || server.id} serverId={server.id} />
       {server.cloudWatchAvailable && <CloudWatchPanel serverId={server.id} />}
     </div>
   );

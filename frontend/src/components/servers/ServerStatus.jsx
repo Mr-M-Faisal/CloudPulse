@@ -3,6 +3,7 @@
 import { useDashboardSocket } from "@/components/dashboard/DashboardSocketProvider";
 
 const colors = {
+  revoked: "border-line bg-canvas text-muted",
   online: "border-success/20 bg-success/10 text-success",
   offline: "border-danger/20 bg-danger/10 text-danger",
   pending: "border-warning/20 bg-warning/10 text-warning",

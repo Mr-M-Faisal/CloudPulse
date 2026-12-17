@@ -1,4 +1,7 @@
 agent/*.sh text eol=lf
+backend/src/release/install.sh text eol=lf
+backend/src/release/manifest.json text eol=lf
+backend/src/release/agent.zip binary
 agent/*.service text eol=lf
 deploy/*.sh text eol=lf
 deploy/tests/*.sh text eol=lf

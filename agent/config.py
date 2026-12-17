@@ -95,7 +95,7 @@ def load_config(env_file: Path | None = None) -> AgentConfig:
     if not re.fullmatch(r"[A-Fa-f0-9]{24}", server_id):
         raise ConfigError("Set SERVER_ID to the ID shown in CloudPulse.")
     if not re.fullmatch(r"[A-Za-z0-9_-]{43}", agent_token):
-        raise ConfigError("Set AGENT_TOKEN to the token shown at server registration.")
+        raise ConfigError("Invalid AGENT_TOKEN. Check the agent configuration or enroll again.")
 
     disk_path = settings.get("DISK_PATH", "/")
     if not Path(disk_path).is_absolute() and not (os.name == "nt" and disk_path == "/"):

@@ -1,3 +1,4 @@
+import { agentRoutes, releaseRoutes } from "./routes/enrollmentRoutes.js";
 import cors from "cors";
 import express from "express";
 import { errorMiddleware, HttpError } from "./middleware/errorMiddleware.js";
@@ -10,7 +11,7 @@ import { createMonitorRoutes } from "./routes/monitorRoutes.js";
 import { createServerRoutes } from "./routes/serverRoutes.js";
 
 export function createApp({
-  frontendUrl, jwtSecret, secureCookies, trustSingleProxy = false,
+  publicApiUrl, enrollmentTtl = 600, frontendUrl, jwtSecret, secureCookies, trustSingleProxy = false,
   metricRetentionDays = 30, onMetricStored, cloudWatch, beanstalk = false,
 }) {
   const app = express();
@@ -20,6 +21,8 @@ export function createApp({
   if (trustSingleProxy) app.set("trust proxy", 1);
   // Only nginx can reach Node, and only the ALB can reach nginx.
   if (beanstalk) app.set("trust proxy", 2);
+  app.locals.installation = { publicApiUrl, enrollmentTtl, verifyRelease: secureCookies };
+  app.use(releaseRoutes());
   app.use(cors({ origin }));
   app.use("/api/v1/health", healthRoutes);
   app.use("/api/v1", (request, response, next) => {
@@ -36,6 +39,7 @@ export function createApp({
     next();
   });
   app.use("/api/v1", express.json({ limit: "16kb" }));
+  app.use("/api/v1/agent", agentRoutes());
   app.use("/api/v1/auth", createAuthRoutes({ jwtSecret, secureCookies }));
   app.use("/api/v1/servers", createServerRoutes(jwtSecret, cloudWatch));
   app.use("/api/v1/metrics", createMetricRoutes(metricRetentionDays, onMetricStored));

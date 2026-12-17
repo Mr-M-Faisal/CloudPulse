@@ -11,6 +11,8 @@ import { runNotifications } from "../../src/jobs/notificationJob.js";
 import { runOfflineDetection } from "../../src/jobs/offlineDetectionJob.js";
 import { HealthCheck } from "../../src/models/HealthCheck.js";
 import { Incident } from "../../src/models/Incident.js";
+import { Server as RegisteredServer } from "../../src/models/Server.js";
+import { generateAgentToken } from "../../src/utils/generateAgentToken.js";
 import { Metric } from "../../src/models/Metric.js";
 import { Monitor } from "../../src/models/Monitor.js";
 import { Server } from "../../src/models/Server.js";
@@ -120,7 +122,9 @@ test("reliability jobs track owned incidents and deliver SMTP alerts and recover
   assert.equal(await HealthCheck.countDocuments({ monitorId: monitor.id }), 4);
 
   const serverResponse = await request("/servers", { body: { name: "Worker", hostname: "worker.example.test" } });
-  const { server, agentToken } = await serverResponse.json();
+  const { server } = await serverResponse.json();
+  const { token: agentToken, hash } = generateAgentToken();
+  await RegisteredServer.updateOne({ _id: server.id }, { agentTokenHash: hash });
   const offlineConfig = { afterSeconds: 120, emailEnabled: true };
   await runOfflineDetection(offlineConfig);
   assert.equal(await Incident.countDocuments({ sourceId: server.id }), 0);

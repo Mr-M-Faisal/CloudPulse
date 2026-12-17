@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { test } from "node:test";
 import bcrypt from "bcryptjs";
@@ -104,10 +104,10 @@ test("accounts and registered servers are isolated by session ownership", {
   assert.equal(creation.status, 201);
   const { server, agentToken } = await creation.json();
   assert.equal(server.status, "pending");
-  assert.match(agentToken, /^[\w-]{43}$/);
+  assert.equal(agentToken, undefined);
   const storedServer = await Server.findById(server.id).select("+agentTokenHash");
   assert.equal(storedServer.owner.toString(), user.id);
-  assert.equal(storedServer.agentTokenHash, createHash("sha256").update(agentToken).digest("hex"));
+  assert.equal(storedServer.agentTokenHash, undefined);
   assert.equal((await Server.findById(server.id)).agentTokenHash, undefined);
 
   const ownerList = await request("/servers", { cookie: firstCookie });

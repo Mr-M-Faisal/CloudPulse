@@ -12,10 +12,12 @@ export async function requireAgent(request, _response, next) {
     _id: request.validatedBody.serverId,
     agentTokenHash: hashAgentToken(token),
   };
-  if (!await Server.exists(agent)) {
-    throw new HttpError(401, "Invalid agent credentials.");
+  if (await Server.exists(agent)) {
+    request.agent = agent;
+  } else {
+    const pending = { _id: agent._id, pendingTokenHash: agent.agentTokenHash };
+    if (!await Server.exists(pending)) throw new HttpError(401, "Invalid agent credentials.");
+    request.agent = pending;
   }
-
-  request.agent = agent;
   next();
 }

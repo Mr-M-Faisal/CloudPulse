@@ -8,5 +8,7 @@ export const serverRegistrationSchema = z.object({
   hostname: z.string().trim().min(1).max(253).refine(
     (value) => Boolean(isIP(value)) || value.replace(/\.$/, "").split(".").every((label) => hostnameLabel.test(label)),
     { message: "Enter a hostname or IP address." },
-  ),
+  ).optional().or(z.literal("")),
+  provider: z.enum(["Amazon Web Services", "Microsoft Azure", "Google Cloud Platform",
+    "DigitalOcean", "Other VPS", "Local Linux Server", "Other", ""]).optional(),
 });

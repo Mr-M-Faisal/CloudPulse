@@ -2,14 +2,20 @@ import mongoose from "mongoose";
 import { Server } from "../models/Server.js";
 import { AlertRule } from "../models/AlertRule.js";
 import { HttpError } from "../middleware/errorMiddleware.js";
-import { generateAgentToken } from "../utils/generateAgentToken.js";
 import { closeServerIncidents } from "./incidentService.js";
 
 function publicServer(server) {
   return {
     id: server.id,
     name: server.name,
-    hostname: server.hostname,
+    hostname: server.hostname || server.detectedHostname || null,
+    provider: server.provider,
+    detectedHostname: server.detectedHostname,
+    os: server.os,
+    agentVersion: server.agentVersion,
+    installedAt: server.installedAt,
+    setupState: server.setupState === "waiting" && server.setupExpiresAt <= new Date() ? "expired" : server.setupState,
+    setupExpiresAt: server.setupExpiresAt,
     status: server.status,
     statusUpdatedAt: server.updatedAt,
     lastSeenAt: server.lastSeenAt,
@@ -17,7 +23,7 @@ function publicServer(server) {
   };
 }
 
-function ownerQuery(userId, id) {
+export function ownerQuery(userId, id) {
   if (!mongoose.isObjectIdOrHexString(id)) {
     throw new HttpError(400, "Invalid server ID.");
   }
@@ -30,10 +36,9 @@ export async function listServers(userId) {
   return servers.map(publicServer);
 }
 
-export async function registerServer(userId, { name, hostname }) {
-  const { token, hash } = generateAgentToken();
-  const server = await Server.create({ owner: userId, name, hostname, agentTokenHash: hash });
-  return { server: publicServer(server), agentToken: token };
+export async function registerServer(userId, { name, hostname, provider }) {
+  const server = await Server.create({ owner: userId, name, hostname, provider });
+  return { server: publicServer(server) };
 }
 
 export async function getServer(userId, id) {

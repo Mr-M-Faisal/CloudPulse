@@ -11,7 +11,7 @@ async function request(path, { body, cookie, token, method = body ? "POST" : "GE
   return fetch(`${api}${path}`, {
     method,
     headers: {
-      Origin: base,
+      ...(path !== "/agent/enroll" && { Origin: base }),
       ...(body && { "Content-Type": "application/json" }),
       ...(cookie && { Cookie: cookie }),
       ...(token && { Authorization: `Bearer ${token}` }),
@@ -39,7 +39,13 @@ const registration = await request("/servers", {
   cookie, body: { name: "Container smoke server", hostname: "smoke.example.test" },
 });
 assert.equal(registration.status, 201);
-const { server, agentToken } = await registration.json();
+const { server } = await registration.json();
+const issued = await request(`/servers/${server.id}/enrollment`, { cookie, body: {} });
+assert.equal(issued.status, 201);
+const code = (await issued.json()).command.match(/ ([\w-]{43}) \|/)[1];
+const exchange = await request("/agent/enroll", { token: code, body: { serverId: server.id } });
+assert.equal(exchange.status, 201);
+const { agentToken } = await exchange.json();
 
 const ticketResponse = await request("/auth/socket-ticket", { cookie, method: "POST" });
 assert.equal(ticketResponse.status, 200);

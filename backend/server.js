@@ -9,6 +9,7 @@ import { HealthCheck } from "./src/models/HealthCheck.js";
 import { Incident } from "./src/models/Incident.js";
 import { Metric } from "./src/models/Metric.js";
 import { Monitor } from "./src/models/Monitor.js";
+import { Enrollment } from "./src/models/Enrollment.js";
 import { Server } from "./src/models/Server.js";
 import { User } from "./src/models/User.js";
 import { createCloudWatchService } from "./src/services/awsService.js";
@@ -21,6 +22,8 @@ async function start() {
     : process.env);
   const cloudWatch = createCloudWatchService(env);
   const app = createApp({
+    publicApiUrl: env.PUBLIC_API_URL,
+    enrollmentTtl: env.AGENT_ENROLLMENT_TTL_SECONDS,
     frontendUrl: env.FRONTEND_URL,
     jwtSecret: env.JWT_SECRET,
     secureCookies: env.NODE_ENV === "production",
@@ -33,7 +36,7 @@ async function start() {
 
   try {
     await connectDatabase(env.MONGODB_URI);
-    await Promise.all([User, Server, Metric, Monitor, HealthCheck, AlertRule, Incident].map((model) => model.init()));
+    await Promise.all([User, Enrollment, Server, Metric, Monitor, HealthCheck, AlertRule, Incident].map((model) => model.init()));
   } catch (error) {
     await disconnectDatabase();
     throw new Error(`MongoDB initialization failed (${error.name}). Check MONGODB_URI and database availability.`);

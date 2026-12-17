@@ -13,6 +13,7 @@ export const metricSchema = z.strictObject({
   networkBytesSent: counter,
   networkBytesReceived: counter,
   uptimeSeconds: counter,
+  agentVersion: z.string().regex(/^\d+\.\d+\.\d+$/).max(30).optional(),
   hostname: z.string().trim().min(1).max(253).optional(),
   os: z.string().trim().min(1).max(200).optional(),
 });

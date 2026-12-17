@@ -1,3 +1,4 @@
+import { setupRoutes } from "./enrollmentRoutes.js";
 import { Router } from "express";
 import { cloudHistory, details, list, register, remove } from "../controllers/serverController.js";
 import { chart, history } from "../controllers/metricController.js";
@@ -9,6 +10,7 @@ export function createServerRoutes(jwtSecret, cloudWatch) {
   const router = Router();
 
   router.use(requireUser(jwtSecret));
+  router.use(setupRoutes());
   router.get("/", list);
   router.post("/", validateBody(serverRegistrationSchema), register);
   router.get("/:id/metrics/chart", chart);

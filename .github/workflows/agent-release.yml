@@ -1,0 +1,48 @@
+name: Verify agent release candidate
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  systemd:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04]
+    services:
+      mongo:
+        image: mongo:8.0
+        ports:
+          - 27017/tcp
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: "24"
+      - name: Build and compare the allowlisted release
+        run: |
+          python3 agent/package_release.py --check
+          python3 agent/package_release.py --build
+          git diff --exit-code -- backend/src/release
+          npm ci --prefix backend
+      - name: Test a real systemd install on this disposable runner
+        env:
+          TEST_MONGODB_URI: mongodb://127.0.0.1:${{ job.services.mongo.ports['27017'] }}
+        run: |
+          umask 077
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost -addext subjectAltName=IP:127.0.0.1 -keyout "$RUNNER_TEMP/local.key" -out "$RUNNER_TEMP/local.crt"
+          sudo install -m 644 "$RUNNER_TEMP/local.crt" /usr/local/share/ca-certificates/cloudpulse-local.crt
+          sudo update-ca-certificates
+          export NODE_EXTRA_CA_CERTS="$RUNNER_TEMP/local.crt"
+          export TEST_TLS_KEY="$RUNNER_TEMP/local.key"
+          python3 -m venv "$RUNNER_TEMP/test-venv"
+          export TEST_PYTHON="$RUNNER_TEMP/test-venv/bin/python"
+          "$TEST_PYTHON" -m pip install --only-binary=:all: --require-hashes -r agent/linux.lock
+          node backend/scripts/agent-loopback.mjs
+          node backend/scripts/systemd-smoke.mjs

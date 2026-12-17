@@ -2,9 +2,11 @@
 
 The Python agent collects CPU, memory, disk, network, and uptime metrics with psutil. It sends readings to CloudPulse about every 30 seconds. Use Python 3.10 or newer.
 
-## Run from a checkout
+Use the [one-command installer](../docs/One-Command-Agent-Installation.md) for new registrations. The [release guide](../docs/Agent-Deployment.md) explains packaging and verification.
 
-Register a server in the CloudPulse dashboard and save its server ID and agent token. From the repository root on Linux, create the virtual environment and copy the configuration template.
+## Run from a checkout with existing credentials
+
+These legacy instructions require an existing private configuration. From the repository root on Linux, create the virtual environment and copy the configuration template.
 
 ```sh
 cd agent
@@ -23,11 +25,11 @@ Send one reading to verify the credentials, then run continuously.
 .venv/bin/python agent.py
 ```
 
-The server's details page shows its last telemetry receipt time after the first reading. Keep the agent token in the local configuration file. CloudPulse shows the token during server registration.
+The server's details page shows its last telemetry receipt time after the first reading. Keep the agent token in the local configuration file. New registration responses never contain permanent keys.
 
 ## Install on Linux with systemd
 
-For guided setup, open the registered server in CloudPulse, confirm its HTTPS API URL, and copy the setup command. Run it from the repository root on the monitored host. The hidden prompt accepts the saved token. A successful first reading activates the service. The installer can use Python 3.11 alongside the system Python on Amazon Linux 2023. For replacement instances see the [Beanstalk installation hook](../docs/AWS-Deployment.md#7-verify-live-monitoring-and-recovery).
+For new servers use the dashboard command from any directory. The manual steps below are for legacy credentials only. The installer can use Python 3.11 alongside the system Python on Amazon Linux 2023. For replacement instances see the [Beanstalk installation hook](../docs/AWS-Deployment.md#7-verify-live-monitoring-and-recovery).
 
 From the repository root, run the installer with an account that has sudo access. On Debian or Ubuntu, install the distribution's Python 3 and venv packages if they are missing.
 

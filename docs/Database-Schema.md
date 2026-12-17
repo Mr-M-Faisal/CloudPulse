@@ -5,7 +5,8 @@ CloudPulse uses MongoDB with Mongoose schemas. The backend initializes its colle
 | Collection | Contents | Indexes and retention |
 |---|---|---|
 | `users` | Name, normalized email, and bcrypt password hash | Unique email |
-| `servers` | Owner, registered hostname, hashed agent token, online state, and latest receipt time | Owner and creation time for listing. Status and receipt time for offline checks |
+| `enrollments` | Owner, server, temporary code hash and expiresAt | Unique hash and TTL on expiresAt only. The server generation and explicit deadline also gate exchange. |
+| `servers` | Owner, optional hostname and provider, reported hostname and OS, agent version, installedAt, active and pending key hashes, setupId, setupState, setupExpiresAt, status and lastSeenAt | Owner and creation time for listing. Status and receipt time for offline checks |
 | `metrics` | Sample and receipt timestamps, CPU, memory, disk, network counters, and uptime | Unique server and sample timestamp for replay safety. Server and receipt time for rule evaluation. TTL on the stored expiration date |
 | `monitors` | Owner, endpoint, schedule, expected HTTP status, recent outcome, and check lease | Owner and creation time for listing. Enabled state and next scheduled check for the worker |
 | `healthchecks` | Endpoint check time, status, latency, and failure reason | Monitor and check time for history. A 30-day TTL on check time |

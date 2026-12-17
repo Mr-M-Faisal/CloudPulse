@@ -15,13 +15,13 @@ export default async function ServersPage() {
           <p className="mt-2 text-muted">Manage your Linux servers and see which agents are reporting.</p>
         </div>
         <Link href="/servers/add" className="action action-primary">
-          <Plus size={18} aria-hidden="true" /> Register server
+          <Plus size={18} aria-hidden="true" /> Add Server
         </Link>
       </div>
       {servers.length ? (
         <ServerTable servers={servers} />
       ) : (
-        <EmptyState className="mt-7" icon={Server} title="No servers registered" description="Register a server to generate its unique agent token." />
+        <EmptyState className="mt-7" icon={Server} title="No servers registered" description="Add a server to get a one-time installation command." />
       )}
     </section>
   );
