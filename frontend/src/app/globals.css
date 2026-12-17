@@ -286,7 +286,7 @@ body {
     #080e17;
 }
 
-.public-shell > header { background-color: #080e17c9; }
+.public-shell > header { background-color: #080e17f8; }
 
 .brand-mark {
   background: linear-gradient(145deg, #50d7b8, #17685e 63%, #173548);
@@ -364,7 +364,7 @@ body {
   display: block;
   width: 100%;
   height: 100%;
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
 }
 
 .scene-viewport[data-renderer="css"] canvas { visibility: hidden; }
@@ -398,6 +398,59 @@ body {
 .scene-control:hover {
   border-color: #afa0ee5c;
   background: #ae9cf02b;
+}
+
+.scene-caption .spin-control {
+  border-radius: 50%;
+  color: #9bf5de;
+  background: #22514e;
+}
+
+.scene-caption .spin-control:hover { background: #306866; }
+.public-shell :is(#service-status, #capabilities) { scroll-margin-top: 6rem; }
+
+@keyframes rack-spin {
+  to { transform: translate(-50%, -50%) rotateX(56deg) rotateZ(-395deg); }
+}
+
+.infrastructure-scene .fallback-rack { animation: rack-spin 28s linear infinite paused; }
+.infrastructure-scene[data-spinning="true"] .fallback-rack { animation-play-state: running; }
+
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+  :is(.scene-control, .model-mode, .workspace-nav a, .action, .public-shell nav a) {
+    transition: color 160ms, background-color 160ms, border-color 160ms, transform 160ms;
+  }
+  :is(.scene-control, .model-mode, .action):active { transform: scale(.96); }
+}
+
+@media (max-width: 1023px) {
+  .workspace-shell .workspace-nav {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 20;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 2px;
+    padding: 5px 4px calc(5px + env(safe-area-inset-bottom));
+    border-top: 1px solid #2a404a;
+    background: #0b1621f5;
+  }
+  .workspace-shell .workspace-nav a {
+    flex-direction: column;
+    gap: .3rem;
+    padding: .5rem 0;
+    font-size: clamp(.625rem, 2.8vw, .8rem);
+  }
+  .workspace-shell .workspace-nav a[data-active="true"] { box-shadow: inset 0 2px #85f1cf; }
+  .workspace-shell #workspace-content { padding-bottom: calc(6rem + env(safe-area-inset-bottom)); }
+  html:has(.workspace-shell) { scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
+}
+
+@media (max-width: 370px) {
+  .public-shell > header .site-wrap { gap: .25rem; }
+  .public-shell > header .action { padding-inline: .55rem; }
+  .public-shell > header .brand-mark { display: none; }
 }
 
 .fallback-rack {

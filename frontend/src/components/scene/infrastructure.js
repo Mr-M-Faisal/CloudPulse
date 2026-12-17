@@ -1,7 +1,7 @@
 import {
   ACESFilmicToneMapping, AdditiveBlending, AmbientLight, BoxGeometry, BufferGeometry, CircleGeometry,
   ConeGeometry, DirectionalLight, DoubleSide, EdgesGeometry, Float32BufferAttribute, Group,
-  IcosahedronGeometry, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshStandardMaterial,
+  IcosahedronGeometry, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial,
   OrthographicCamera, Points, PointsMaterial, Scene, SphereGeometry, TorusGeometry, WebGLRenderer,
 } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -76,10 +76,14 @@ function buildInfrastructure() {
     box(layer, [3.52, 0.29, 0.045], [0, -0.03, 1.56], inset, 0.018);
     box(layer, [0.78, 0.065, 0.018], [-1.13, -0.015, 1.587], accents[index], 0.008);
 
-    for (let slot = 0; slot < 6; slot++) {
-      box(layer, [0.12, 0.038, 0.02], [-0.13 + slot * 0.21, -0.06, 1.586], rim);
-      box(layer, [0.022, 0.15, 0.125], [2.015, -0.024, 0.95 - slot * 0.23], inset);
+    const ports = new InstancedMesh(new BoxGeometry(0.12, 0.038, 0.02), rim, 6);
+    const vents = new InstancedMesh(new BoxGeometry(0.022, 0.15, 0.125), inset, 6);
+    const offset = new Matrix4();
+    for (let slot = 0; slot < ports.count; slot++) {
+      ports.setMatrixAt(slot, offset.makeTranslation(-0.13 + slot * 0.21, -0.06, 1.586));
+      vents.setMatrixAt(slot, offset.makeTranslation(2.015, -0.024, 0.95 - slot * 0.23));
     }
+    layer.add(ports, vents);
     box(layer, [0.095, 0.067, 0.025], [1.45, -0.015, 1.589], accents[2]);
   }
 
@@ -149,6 +153,17 @@ export function mountInfrastructure(canvas, { onContextLost, onContextRestored }
   camera.lookAt(0, 1.75, 0);
   const { stage, setSeparation } = buildInfrastructure();
   let separation = 0;
+  let targetSeparation = 0;
+  let turn = 0;
+  let spinning = false;
+  let dragging = false;
+  let visible = false;
+  let previousTime = null;
+  let scrollingUntil = 0;
+  function onScroll() {
+    if (visible) scrollingUntil = performance.now() + 120;
+  }
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
   let frame = 0;
   stage.rotation.y = -0.13;
   scene.add(stage, new AmbientLight(0xe8e1ff, 1.6));
@@ -178,6 +193,52 @@ export function mountInfrastructure(canvas, { onContextLost, onContextRestored }
     draw();
   }
 
+  function schedule() {
+    if (!visible || document.hidden || context.isContextLost() || frame) return;
+    frame = requestAnimationFrame(animate);
+  }
+
+  function animate(time) {
+    frame = 0;
+    // Leave time for page compositing while scrolling. Preserve elapsed rotation time.
+    if (time < scrollingUntil && previousTime !== null && time - previousTime < 32 &&
+        spinning && !dragging && !turn && separation === targetSeparation) {
+      schedule();
+      return;
+    }
+    const seconds = previousTime === null ? 0 : Math.min((time - previousTime) / 1000, 0.08);
+    previousTime = time;
+    const ease = reduced.matches ? 1 : 1 - Math.exp(-15 * seconds);
+    if (spinning && !dragging) stage.rotation.y += seconds * Math.PI / 14;
+    if (turn) {
+      const step = Math.abs(turn) < 0.001 ? turn : turn * ease;
+      stage.rotation.y += step;
+      turn -= step;
+    }
+    if (separation !== targetSeparation) {
+      separation += (targetSeparation - separation) * ease;
+      if (Math.abs(targetSeparation - separation) < 0.001) separation = targetSeparation;
+      setSeparation(separation);
+      camera.lookAt(0, 1.75 + separation * 0.55, 0);
+    }
+    draw();
+    if ((spinning && !dragging) || turn || separation !== targetSeparation) schedule();
+    else previousTime = null;
+  }
+
+  function resume() {
+    previousTime = null;
+    schedule();
+  }
+
+  const visibility = new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    resume();
+  });
+  visibility.observe(canvas);
+  window.addEventListener("scroll", onScroll, { passive: true });
+  document.addEventListener("visibilitychange", resume);
+  canvas.addEventListener("webglcontextrestored", resume);
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
   canvas.addEventListener("webglcontextlost", onContextLost);
@@ -186,39 +247,42 @@ export function mountInfrastructure(canvas, { onContextLost, onContextRestored }
 
   return {
     expand(expanded) {
-      cancelAnimationFrame(frame);
-      const start = performance.now();
-      const from = separation;
-      const target = expanded ? 1 : 0;
-      if (from === target) return;
-      const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 380;
-      function step(time) {
-        const progress = duration ? Math.min(1, (time - start) / duration) : 1;
-        separation = from + (target - from) * (1 - (1 - progress) ** 3);
-        setSeparation(separation);
-        camera.lookAt(0, 1.75 + separation * 0.55, 0);
-        draw();
-        if (progress < 1) frame = requestAnimationFrame(step);
-      }
-      step(start);
+      targetSeparation = expanded ? 1 : 0;
+      schedule();
+    },
+    spin(enabled) {
+      spinning = enabled;
+      schedule();
+    },
+    drag(active) {
+      dragging = active;
+      if (active) turn = 0;
+      schedule();
     },
     rotate(amount) {
-      stage.rotation.y += amount;
-      draw();
+      if (dragging) stage.rotation.y += amount;
+      else turn += amount;
+      schedule();
     },
     reset() {
-      stage.rotation.y = -0.13;
-      draw();
+      const delta = -0.13 - stage.rotation.y;
+      turn = Math.atan2(Math.sin(delta), Math.cos(delta));
+      schedule();
     },
     resize,
     dispose() {
       cancelAnimationFrame(frame);
+      visibility.disconnect();
+      window.removeEventListener("scroll", onScroll);
+      document.removeEventListener("visibilitychange", resume);
+      canvas.removeEventListener("webglcontextrestored", resume);
       observer.disconnect();
       canvas.removeEventListener("webglcontextlost", onContextLost);
       canvas.removeEventListener("webglcontextrestored", onContextRestored);
       const geometries = new Set();
       const materials = new Set();
       stage.traverse((object) => {
+        if (object.isInstancedMesh) object.dispose();
         if (object.geometry) geometries.add(object.geometry);
         if (object.material) materials.add(object.material);
       });
