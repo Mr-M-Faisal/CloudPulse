@@ -16,6 +16,7 @@ export default function AuthForm({ mode }) {
   async function submit(event) {
     event.preventDefault();
     const values = Object.fromEntries(new FormData(event.currentTarget));
+    setShowPassword(false);
     setBusy(true);
     setError("");
 
@@ -56,16 +57,22 @@ export default function AuthForm({ mode }) {
               autoComplete={registering ? "new-password" : "current-password"}
               minLength={registering ? 12 : undefined}
               aria-describedby={registering ? "password-hint" : undefined}
-              className="pe-12"
+              autoCapitalize="none"
+              spellCheck={false}
+              className="pe-24 [&::-ms-reveal]:hidden"
               required
             />
             <button
               type="button"
+              aria-controls="auth-password"
               aria-label={showPassword ? "Hide password" : "Show password"}
+              disabled={busy}
+              onMouseDown={(event) => event.preventDefault()}
               onClick={() => setShowPassword((shown) => !shown)}
-              className="absolute inset-e-1 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-lg text-muted hover:bg-canvas hover:text-brand"
+              className="absolute inset-e-1 top-1/2 flex h-10 w-20 -translate-y-1/2 items-center justify-center gap-1.5 rounded-lg text-muted hover:bg-canvas hover:text-brand"
             >
-              {showPassword ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
+              {showPassword ? <Eye size={17} aria-hidden="true" /> : <EyeOff size={17} aria-hidden="true" />}
+              {showPassword ? "Hide" : "Show"}
             </button>
           </div>
           {registering && <p id="password-hint" className="text-sm text-muted">Use at least 12 characters and no more than 72 UTF-8 bytes.</p>}

@@ -289,8 +289,7 @@ body {
 .public-shell > header { background-color: #080e17f8; }
 
 .brand-mark {
-  background: linear-gradient(145deg, #50d7b8, #17685e 63%, #173548);
-  box-shadow: inset 0 1px 1px #ffffff69, 0 3px 10px #36daba33;
+  filter: drop-shadow(0 3px 8px #36daba33);
 }
 
 .infrastructure-scene {
@@ -450,7 +449,8 @@ body {
 @media (max-width: 370px) {
   .public-shell > header .site-wrap { gap: .25rem; }
   .public-shell > header .action { padding-inline: .55rem; }
-  .public-shell > header .brand-mark { display: none; }
+  .public-shell > header .site-wrap > a { gap: .3rem; font-size: 1rem; }
+  .public-shell > header .brand-mark { width: 1.8rem; height: 1.8rem; }
 }
 
 .fallback-rack {
