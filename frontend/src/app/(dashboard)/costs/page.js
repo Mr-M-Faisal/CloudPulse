@@ -1,4 +1,5 @@
 "use client";
+import { Export } from "@/components/workspace/UI";
 
 import { useState } from "react";
 import {
@@ -193,6 +194,11 @@ function Account({ account: a, list }) {
       {d && (
         <>
           <p>
+            <Export
+              name="filtered-spend"
+              headers={["Day UTC", "Service", "Amount", "Currency", "Estimated"]}
+              rows={part.map((r) => [r.day, r.service, r.amount, d.unit, r.estimated])}
+            />{" "}
             Through the day before {d.end} UTC · {d.unit} ·{" "}
             {rows.some((r) => r.estimated) ? "Includes estimates" : "Reported data"} {d.note}
           </p>

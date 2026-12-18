@@ -725,3 +725,54 @@ html:has(.cp-dialog[open]) {
     gap: 6px;
   }
 }
+.cp .cp-key::before {
+  content: "Ctrl K";
+}
+.cp .cp-more {
+  font-size: 13px;
+}
+.cp-more[open] {
+  width: 100%;
+}
+.cp :target {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 3px;
+}
+.cp table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--raised);
+  font-size: 12px;
+}
+.cp table tbody tr:hover {
+  background: var(--hover);
+}
+.cp [role="region"]:has(> table) {
+  max-height: 70dvh;
+}
+.cp .recharts-default-tooltip {
+  font-size: 12px;
+  max-width: min(240px, 60vw);
+  white-space: normal !important;
+}
+@media (max-width: 700px) {
+  .cp [role="region"]:has(> table)::before {
+    content: "Scroll table horizontally →";
+    position: sticky;
+    left: 0;
+    display: block;
+    padding: 8px 12px;
+    color: var(--color-muted);
+    font-size: 12px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cp .recharts-responsive-container {
+    animation: cp-enter 0.18s ease-out;
+  }
+  @keyframes cp-enter {
+    from {
+      opacity: 0.2;
+    }
+  }
+}

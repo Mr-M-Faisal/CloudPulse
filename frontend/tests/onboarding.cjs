@@ -98,7 +98,8 @@ async function test() {
     for (const width of [360,1280]){
       await page.setViewportSize({width,height:800});
       for(const [route,expected] of [["docker","browser-test"],["costs","AWS is disabled"],["deployments","Connect a project"],["infrastructure-health","Insufficient data"]]){
-        await page.locator('nav a[href="/'+route+'"]').click();
+        if(width<1024)await page.getByRole("button",{name:"Open navigation"}).click();
+        await page.locator((width<1024?'dialog':'aside')+' nav a[href="/'+route+'"]').click();
         await page.getByText(expected,{exact:false}).first().waitFor();
         if(route==="docker"){
           await page.getByText("browser-test",{exact:true}).click();
@@ -109,7 +110,7 @@ async function test() {
       }
     }
     for (const name of ["dashboard","servers","monitors","alerts","incidents"]) {
-      await page.locator('nav a[href="/'+name+'"]').click();
+      await page.locator('aside nav a[href="/'+name+'"]').click();
       await page.waitForURL(site+"/"+name);
       await page.locator("main h1").first().waitFor();
     }

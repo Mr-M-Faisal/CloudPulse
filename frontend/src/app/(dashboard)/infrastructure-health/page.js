@@ -101,7 +101,9 @@ export default function Health() {
                   </span>
                 </div>
                 <div>
-                  <h2 className="text-xl font-semibold">{s.name}</h2>
+                  <h2 className="text-xl font-semibold">
+                    <Link href={"/servers/" + s.serverId}>{s.name} ↗</Link>
+                  </h2>
                   <p>
                     {s.state} · Last seen {date(s.lastSeenAt)}
                   </p>
@@ -110,12 +112,24 @@ export default function Health() {
               {s.categories && (
                 <Cards
                   values={Object.fromEntries(
-                    Object.entries(s.categories).map(([k, v]) => [k + " health", v + " / 100"]),
+                    Object.entries(s.categories).map(([k, v]) => [
+                      k + " health",
+                      v == null ? (
+                        "—"
+                      ) : (
+                        <>
+                          <span>{v} / 100</span>
+                          <div className="usage-meter" aria-hidden>
+                            <span style={{ width: v + "%" }} />
+                          </div>
+                        </>
+                      ),
+                    ]),
                   )}
                 />
               )}
               {s.incidents.map((i) => (
-                <Link className="text-warning" key={i._id} href="/incidents">
+                <Link className="text-warning" key={i._id} href={"/incidents#" + i._id}>
                   {i.title} · {i.detail}
                 </Link>
               ))}

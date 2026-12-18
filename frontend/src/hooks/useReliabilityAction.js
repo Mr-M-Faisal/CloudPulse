@@ -1,11 +1,11 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useWorkspace } from "@/components/workspace/UI";
 import { useState } from "react";
 import { apiErrorMessage } from "@/lib/axios";
 
 export function useReliabilityAction(fallback) {
-  const router = useRouter();
+  const { reload, toast } = useWorkspace();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -14,7 +14,8 @@ export function useReliabilityAction(fallback) {
     setError("");
     try {
       await action();
-      router.refresh();
+      reload();
+      toast("Changes saved.");
       onSuccess?.();
     } catch (error) {
       setError(apiErrorMessage(error, fallback));

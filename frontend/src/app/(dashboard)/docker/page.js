@@ -1,4 +1,5 @@
 "use client";
+import { Pin } from "@/components/workspace/UI";
 
 import { useState } from "react";
 import {
@@ -55,7 +56,10 @@ function Inventory({ server }) {
   const inventory = useData(base, 60000);
   const [search, filter] = useState(""),
     [state, select] = useState("All"),
-    [selected, open] = useState("");
+    [selected, open] = useState(() => {
+      const id = new URLSearchParams(location.search).get("container");
+      return /^[a-f0-9]{64}$/.test(id) ? id : "";
+    });
   const [range, period] = useState("1h");
   const detail = useData(selected && base + "/history/" + selected + "?range=" + range, 60000);
   const latest = inventory.data?.latest;
@@ -150,7 +154,8 @@ function Inventory({ server }) {
         <>
           <div className="panel grid gap-3 p-5">
             <h2 className="text-xl font-semibold">
-              {row.name} · {row.state}
+              {row.name} · {row.state}{" "}
+              <Pin resource={"container:" + server.id + ":" + row.id} label={row.name} />
             </h2>
             <p className="text-sm text-muted">
               {row.id} · Created {date(row.created * 1000)} · Started {date(row.started * 1000)} · Limit{" "}

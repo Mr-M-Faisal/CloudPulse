@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useWorkspace } from "@/components/workspace/UI";
+import { useEffect, useState } from "react";
 import { useData, Page, Cards, Table, Select, fmt, date } from "@/components/insights/Shared";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -10,6 +11,11 @@ export default function Details() {
     [minutes, set] = useState("15");
   const { data, feedback } = useData("/deployments/runs/" + id + "?minutes=" + minutes);
   const r = data?.run;
+  const { setDetail } = useWorkspace();
+  useEffect(() => {
+    if (data) setDetail({ path: "/deployments/" + id, name: data.project.name });
+    return () => setDetail(null);
+  }, [data, id, setDetail]);
   return (
     <Page title={data?.project.name || "Run details"} subtitle="Timeline and resource comparison">
       <Link href="/deployments" className="text-brand">

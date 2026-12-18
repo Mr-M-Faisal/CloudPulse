@@ -1,5 +1,6 @@
 "use client";
 
+import { useWorkspace, Skeleton } from "../workspace/UI";
 import { useState, useEffect } from "react";
 import { api, apiErrorMessage } from "@/lib/axios";
 import MetricChart from "@/components/charts/MetricChart";
@@ -9,6 +10,8 @@ export const fmt = (value) =>
 export const date = (v) => (v ? new Date(v).toLocaleString() : "—");
 export const button = "action action-secondary";
 export function useData(path, interval = 0) {
+  const { prefs, tick, toast } = useWorkspace();
+  const revision = interval && prefs.refresh === "auto" ? 0 : tick;
   const [request, set] = useState({});
   const [refresh, trigger] = useState(0);
   const [message, notify] = useState("");
@@ -32,6 +35,7 @@ export function useData(path, interval = 0) {
     }
     load();
     const timer =
+      prefs.refresh === "auto" &&
       interval &&
       setInterval(() => {
         if (!document.hidden) load();
@@ -40,7 +44,7 @@ export function useData(path, interval = 0) {
       abort.abort();
       clearInterval(timer);
     };
-  }, [path, refresh, interval]);
+  }, [path, refresh, interval, prefs.refresh, revision]);
   const reload = () => trigger((x) => x + 1);
   async function act(method, url, data, done) {
     wait(true);
@@ -48,6 +52,7 @@ export function useData(path, interval = 0) {
     try {
       const response = await api.request({ method, url, data, timeout: 90000 });
       done?.(response.data);
+      toast("Request completed.");
       reload();
     } catch (e) {
       reload();
@@ -59,7 +64,7 @@ export function useData(path, interval = 0) {
   const current = path === request.path ? request : {};
   const feedback = (
     <>
-      {path && !current.data && !current.error && <p role="status">Loading…</p>}
+      {path && !current.data && !current.error && <Skeleton />}
       {(message || current.error) && (
         <p role="alert" className="text-danger">
           {message || current.error}{" "}
@@ -102,12 +107,12 @@ export function Cards({ values }) {
     </dl>
   );
 }
-export function Plot({ title, data, fields, range = "7d" }) {
+export function Plot({ title, data, fields, range }) {
   return (
     <MetricChart
       title={title}
       data={data}
-      range={range}
+      range={range || "Reported period"}
       formatValue={fmt}
       series={Object.entries(fields).map(([key, label], i) => ({
         key,
@@ -124,12 +129,12 @@ export function Table({ head, rows }) {
   const last = Math.ceil(rows.length / 12) - 1,
     page = Math.min(index, last);
   return (
-    <div className="panel min-w-0 overflow-x-auto">
+    <div role="region" tabIndex={0} aria-label={head.join(", ")} className="panel min-w-0 overflow-x-auto">
       <table className="w-full whitespace-nowrap text-left text-sm">
         <thead className="text-muted">
           <tr>
             {head.map((k) => (
-              <th className="p-3" key={k}>
+              <th scope="col" className="p-3" key={k}>
                 {k}
               </th>
             ))}
