@@ -10,7 +10,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { Maximize2 } from "lucide-react";
+import { ChartNoAxesCombined, Maximize2 } from "lucide-react";
 import { Dialog, Export, useWorkspace } from "../workspace/UI";
 import { formatTime } from "../workspace/preferences.mjs";
 import { summarize } from "./stats.mjs";
@@ -98,7 +98,10 @@ function Plot({
   return (
     <section className={`panel min-w-0 px-4 py-5 sm:px-5 ${wide ? "lg:col-span-2" : ""}`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="font-semibold">{full ? "History" : title}</h3>
+        <h3 className="font-semibold">
+          <ChartNoAxesCombined className="cp-chart-icon" aria-hidden="true" size={17} color={all[0]?.color} />
+          {full ? "History" : title}
+        </h3>
         <div className="cp-tools">
           <small className="text-muted">
             {range} · {prefs.zone}
@@ -230,7 +233,7 @@ function Plot({
                   name={label}
                   dataKey={key}
                   type="linear"
-                  stroke={color}
+                  stroke={key === "transmitRate" ? "var(--chart-sent-stroke)" : color}
                   strokeWidth={2}
                   fill={`url(#${gradient}-${key})`}
                   dot={({ cx, cy, index }) => {
