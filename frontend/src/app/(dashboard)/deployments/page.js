@@ -230,9 +230,9 @@ export default function Deployments() {
     path + "?" + new URLSearchParams({ ...(project && { project }), ...(before && { before }) }),
     60000,
   );
-  const accounts = useData("/costs"),
-    servers = useData("/servers"),
-    monitors = useData("/monitors");
+  const accounts = useData("/costs", 0, false),
+    servers = useData("/servers", 0, false),
+    monitors = useData("/monitors", 0, false);
   const resources = { servers: servers.data?.servers, monitors: monitors.data?.monitors };
   const { projects = [], runs = [], ready, webhookBase } = result.data || {};
   const [filters, set] = useState({});

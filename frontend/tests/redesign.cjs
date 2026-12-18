@@ -363,7 +363,8 @@ fs.mkdirSync(out, { recursive: true });
     await page.waitForTimeout(500);
     assert.equal(await page.getByLabel("Timezone").inputValue(), "UTC");
     await click("Appearance");
-    await click(/^system$/i);
+    // Settings also has an inline mode grid behind the modal.
+    await page.getByRole("dialog", { name: "Appearance" }).getByRole("button", { name: /^system$/i }).click();
     await page.emulateMedia({ colorScheme: "dark" });
     await page.waitForTimeout(300);
     assert.equal(await page.locator(".cp").evaluate((e) => getComputedStyle(e).colorScheme), "dark");

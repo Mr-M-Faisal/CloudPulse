@@ -12,7 +12,6 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
-  Monitor,
   Moon,
   PanelLeft,
   Plug,
@@ -21,7 +20,6 @@ import {
   Server,
   Settings,
   ShieldAlert,
-  Sun,
   Wallet,
   X,
 } from "lucide-react";
@@ -32,8 +30,10 @@ import { logoutUser } from "@/services/authService";
 import { useDashboardSocket } from "@/components/dashboard/DashboardSocketProvider";
 import Brand from "./Brand";
 import { Workspace, Dialog, useWorkspace } from "../workspace/UI";
-import { normalize, choices } from "../workspace/preferences.mjs";
-import { incidentEvents, useResource } from "../workspace/resources";
+import { Appearance, icons } from "../workspace/Appearance";
+import { appearance, remember, applyAppearance } from "../workspace/appearance.mjs";
+import { normalize } from "../workspace/preferences.mjs";
+import { incidentEvents, useResource, IncidentProvider, useIncidents } from "../workspace/resources";
 
 export const sections = [
   ["Workspace", [["/dashboard", "Overview", LayoutDashboard]]],
@@ -115,6 +115,7 @@ function Rail({ path, small, close, count }) {
             {links.map(([href, label, Icon]) => (
               <Link
                 key={href}
+                prefetch={false}
                 href={href}
                 onClick={close}
                 aria-label={label}
@@ -133,9 +134,9 @@ function Rail({ path, small, close, count }) {
   );
 }
 function EventBell({ open, active, close }) {
-  const { prefs, save, tick } = useWorkspace();
+  const { prefs, save } = useWorkspace();
   const [filter, setFilter] = useState("All");
-  const { data, error } = useResource("/incidents", tick);
+  const { data, error } = useIncidents();
   const events = incidentEvents(data?.incidents);
   const unread = events.filter((e) => !prefs.read.includes(e.key));
   const mark = (keys) => save({ read: [...keys, ...prefs.read] });
@@ -255,7 +256,7 @@ export function EventList({ events, close, mark }) {
 }
 function SearchPanel({ quick, close }) {
   const router = useRouter();
-  const { save, prefs } = useWorkspace();
+  const { open } = useWorkspace();
   const [text, set] = useState(""),
     [query, search] = useState(""),
     [index, move] = useState(0);
@@ -268,7 +269,7 @@ function SearchPanel({ quick, close }) {
   }, [text]);
   const servers = useResource(!quick && "/servers"),
     monitors = useResource(!quick && "/monitors"),
-    incidents = useResource(!quick && "/incidents"),
+    incidents = useIncidents(),
     delivery = useResource(!quick && "/deployments");
   const host =
     servers.data?.servers?.find(
@@ -319,7 +320,7 @@ function SearchPanel({ quick, close }) {
     .slice(0, 60);
   function choose(href) {
     close();
-    if (href === "theme") save({ theme: prefs.theme === "light" ? "dark" : "light" });
+    if (href === "theme") open("theme");
     else router.push(href);
   }
   return (
@@ -381,18 +382,21 @@ function Status() {
   return (
     <span
       className={"cp-connection " + (status === "live" ? "text-success" : "text-warning")}
+      role="status"
+      data-warning={status === "expired" || status === "reconnecting"}
       title="Dashboard socket connection"
     >
       <Activity size={16} />
-      {status === "live" ? "Connected" : status === "expired" ? "Session expired" : status}
+      {status === "live" ? "Connected" : status === "expired" ? "Session expired" :
+        status === "reconnecting" ? "Reconnecting · readings may be stale" : status}
     </span>
   );
 }
-export default function Navbar({ children, user, theme }) {
+export default function Navbar({ children, user, theme, accent }) {
   const path = usePathname(),
     router = useRouter(),
     key = "cp:v1:" + user.id;
-  const [prefs, update] = useState(() => normalize({ theme })),
+  const [prefs, update] = useState(() => normalize({ theme, accent })),
     [ready, setReady] = useState(false),
     [panel, open] = useState(null),
     [message, toast] = useState(""),
@@ -414,25 +418,34 @@ export default function Navbar({ children, user, theme }) {
   const [detail, setDetail] = useState(null);
   const close = useCallback(() => open(null), []);
   useEffect(() => {
-    try {
-      const local = JSON.parse(localStorage.getItem(key) || "{}");
-      update(normalize({ ...local, theme: theme || local.theme }));
-    } catch {}
+    let local;
+    try { local = JSON.parse(localStorage.getItem(key)); } catch { /* session only */ }
+    const device = appearance(document.documentElement.dataset);
+    const next = normalize({ ...local, theme: theme ?? local?.theme ?? device.theme,
+      accent: accent ?? local?.accent ?? device.accent });
+    applyAppearance(next);
+    update(next);
     setReady(true);
-  }, [key, theme]);
+    function sync(event) {
+      if (event.key !== key + ":appearance") return;
+      let data;
+      try { data = JSON.parse(event.newValue); } catch { /* reset */ }
+      const look = applyAppearance(data);
+      update(old => ({ ...old, ...look }));
+    }
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  }, [key, theme, accent]);
   const save = useCallback(
     (changes) => {
       update((old) => normalize({ ...old, ...changes }));
-      if (changes.theme)
-        document.cookie =
-          "cp_theme_" +
-          user.id +
-          "=" +
-          changes.theme +
-          "; Path=/; SameSite=Lax; Max-Age=31536000" +
-          (location.protocol === "https:" ? "; Secure" : "");
+      if (changes.theme || changes.accent) {
+        const look = appearance({ theme: prefs.theme, accent: prefs.accent, ...changes });
+        remember(look, user.id);
+        try { localStorage.setItem(key + ":appearance", JSON.stringify(look)); } catch { /* session only */ }
+      }
     },
-    [user.id],
+    [key, user.id, prefs.theme, prefs.accent],
   );
   useEffect(() => {
     if (ready)
@@ -469,7 +482,7 @@ export default function Navbar({ children, user, theme }) {
     const delay = prefs.refresh === "auto" ? 60000 : Number(prefs.refresh) * 1000;
     if (!delay) return;
     const timer = setInterval(() => {
-      if (!document.hidden) refresh((i) => i + 1);
+      if (!document.hidden && navigator.onLine) refresh((i) => i + 1);
     }, delay);
     return () => clearInterval(timer);
   }, [prefs.refresh]);
@@ -493,13 +506,15 @@ export default function Navbar({ children, user, theme }) {
   );
   const current = pages.find(([href]) => path === href || path.startsWith(href + "/"));
   const name = path === "/servers/add" ? "Add server" : detail?.path === path ? detail.name : null;
-  const Icon = { dark: Moon, light: Sun, system: Monitor }[prefs.theme];
+  const Icon = icons[prefs.theme];
   return (
     <Workspace.Provider value={context}>
+      <IncidentProvider path={path}>
       <div
         className="cp"
         data-density={prefs.density}
         data-theme={prefs.theme}
+        data-accent={prefs.accent}
         data-mini={prefs.collapsed}
         data-focus={focusMode}
       >
@@ -521,7 +536,7 @@ export default function Navbar({ children, user, theme }) {
         </aside>
         <div className="min-w-0">
           <header className="cp-bar">
-            <button className="cp-icon cp-menu" aria-label="Open navigation" onClick={() => open("drawer")}>
+            <button className="cp-icon cp-menu" aria-label="Open navigation" aria-haspopup="dialog" aria-expanded={panel === "drawer"} onClick={() => open("drawer")}>
               <Menu size={19} />
             </button>
             <button
@@ -531,7 +546,7 @@ export default function Navbar({ children, user, theme }) {
             >
               <PanelLeft size={18} />
             </button>
-            <nav aria-label="Breadcrumb" className="cp-crumb">
+            <nav aria-label="Breadcrumb" className="cp-crumb" title={name || current?.[1]}>
               <Link href={current?.[0] || "/dashboard"}>{current?.[1]}</Link>
               {name && (
                 <>
@@ -563,6 +578,7 @@ export default function Navbar({ children, user, theme }) {
             <button
               className="cp-icon cp-theme"
               aria-label="Appearance"
+              aria-haspopup="dialog"
               title="Appearance"
               onClick={() => open("theme")}
             >
@@ -605,24 +621,12 @@ export default function Navbar({ children, user, theme }) {
           <Dialog title={titles[panel]} drawer={panel === "drawer"} close={close}>
             {panel === "drawer" && (
               <div className="cp-mobile">
+                <button className="cp-option" onClick={() => open("theme")}><Icon size={17} /> Appearance</button>
                 <Rail path={path} close={close} />
               </div>
             )}
             {panel === "help" && <Shortcuts />}
-            {panel === "theme" &&
-              choices.theme.map((v) => (
-                <button
-                  className="cp-option capitalize"
-                  key={v}
-                  aria-pressed={prefs.theme === v}
-                  onClick={() => {
-                    save({ theme: v });
-                    close();
-                  }}
-                >
-                  {v}
-                </button>
-              ))}
+            {panel === "theme" && <Appearance compact value={prefs} change={save} close={close} />}
             {panel === "profile" && (
               <>
                 <strong>{user.name}</strong>
@@ -644,6 +648,7 @@ export default function Navbar({ children, user, theme }) {
           {message}
         </div>
       </div>
+    </IncidentProvider>
     </Workspace.Provider>
   );
 }

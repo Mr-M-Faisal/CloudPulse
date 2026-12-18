@@ -25,6 +25,7 @@ jobs:
       CLOUDPULSE_API_URL: http://127.0.0.1:18503/api/v1
       NEXT_PUBLIC_SOCKET_URL: http://127.0.0.1:18503
       NEXT_TELEMETRY_DISABLED: "1"
+      FULL_WIDTHS: ${{ github.event_name != 'pull_request' && '1' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -32,7 +33,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: "24"
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.12"
       - name: Scan tracked files without printing secret values
@@ -72,6 +73,7 @@ jobs:
           trap 'kill "$web" "$backend" 2>/dev/null || true' EXIT
           curl --retry 15 --retry-delay 1 --retry-connrefused -fsS "$NEXT_PUBLIC_API_URL/health"
           curl --retry 15 --retry-delay 1 --retry-connrefused -fsS "$FRONTEND_URL" -o /dev/null
+          node frontend/tests/public-layout.cjs
           node frontend/tests/onboarding.cjs
           kill -TERM "$backend"
           wait "$backend"

@@ -2,6 +2,7 @@
 import { useWorkspace } from "@/components/workspace/UI";
 import Customize, { Preferences } from "@/components/workspace/Customize";
 import { Shortcuts } from "@/components/layout/Navbar";
+import { Appearance } from "@/components/workspace/Appearance";
 import Link from "next/link";
 export default function Settings() {
   const { user, prefs, save, open } = useWorkspace();
@@ -14,7 +15,11 @@ export default function Settings() {
       <div className="grid gap-5 xl:grid-cols-2 items-start">
         <div className="cp-stack">
           <section className="panel cp-stack p-5">
-            <h2>Appearance & monitoring</h2>
+            <h2>Appearance</h2>
+            <Appearance value={prefs} change={save} />
+          </section>
+          <section className="panel cp-stack p-5">
+            <h2>Monitoring & display</h2>
             <Preferences />
             {Object.entries({
               collapsed: "Collapse desktop sidebar",

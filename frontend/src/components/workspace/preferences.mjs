@@ -1,3 +1,5 @@
+import { modes, accents } from "./appearance.mjs";
+
 export const widgets = {
   summary: "Status summary",
   attention: "Needs attention",
@@ -10,7 +12,8 @@ export const widgets = {
   containers: "Container status",
 };
 export const choices = {
-  theme: ["dark", "light", "system"],
+  theme: Object.keys(modes),
+  accent: Object.keys(accents),
   density: ["comfortable", "compact"],
   range: ["1h", "6h", "24h", "7d"],
   zone: ["local", "UTC"],

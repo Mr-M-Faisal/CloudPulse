@@ -1,7 +1,18 @@
 "use client";
-import { useEffect, useState } from "react";
+import { createContext, createElement, useContext, useEffect, useState } from "react";
 import { api } from "@/lib/axios";
 import { useWorkspace } from "./UI";
+
+// The bell, overview and annotations read one snapshot per signed-in workspace.
+const Incidents = createContext(null);
+export function IncidentProvider({ children, path }) {
+  const snapshot = useResource("/incidents", path);
+  return createElement(Incidents.Provider, { value: snapshot }, children);
+}
+
+export function useIncidents() {
+  return useContext(Incidents);
+}
 
 // Each mounted view owns its data. Never share results across accounts.
 export function useResource(path, revision = 0) {
