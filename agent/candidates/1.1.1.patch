@@ -1,0 +1,21 @@
+--- a/agent/agent.py
++++ b/agent/agent.py
+@@ -65,7 +65,11 @@
+             sample = collect(config)
+         except (OSError, ValueError) as error:
+             logger.error("Could not collect system metrics (%s). Check DISK_PATH and host permissions.", type(error).__name__)
+-            return 2
++            if once:
++                return 2
++            # Keep the service alive on transient filesystem or collector failures.
++            stop.wait(config.collection_interval)
++            continue
+-
++
+         if stop.is_set():
+             break
+--- a/agent/VERSION
++++ b/agent/VERSION
+@@ -1,1 +1,1 @@
+-1.1.0
++1.1.1
