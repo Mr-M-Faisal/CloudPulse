@@ -55,9 +55,9 @@ async function evaluateRule(id, cutoff, longestGap) {
       breaches = sample[rule.metric] >= rule.threshold ? Math.min(breaches + 1, rule.consecutiveReadings) : 0;
 
       // Replay the transition safely if the process stops before saving the cursor.
-      if (!await AlertRule.exists(claim)) break;
+      if (Date.now() >= +rule.evaluationLeaseUntil || !await AlertRule.exists(claim)) break;
       await applyReading(rule, sample, breaches);
-      const updated = await AlertRule.updateOne(claim, {
+      const updated = await AlertRule.updateOne({ ...claim, evaluationLeaseUntil: { $gt: new Date() } }, {
         $set: { breachCount: breaches, evaluatedAt: sample.receivedAt, evaluatedSampleAt: sample.timestamp, evaluatedMetricId: sample._id },
       });
       if (!updated.matchedCount) break;

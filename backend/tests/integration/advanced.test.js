@@ -135,6 +135,13 @@ test(
     const retained = await Account.findOne(scope);
     assert.equal(retained.cache.current, 80);
     assert.ok(retained.error);
+    await Account.updateOne(scope, { cooldown: new Date(0) });
+    await assert.rejects(syncCost(scope, true, async () => { throw { name: "AccessDeniedException" }; }));
+    assert.equal((await Account.findOne(scope)).blocked, true);
+    let contacted = false;
+    await Account.updateOne(scope, { next: new Date(0) });
+    await assert.rejects(syncCost(scope, false, async () => { contacted = true; }));
+    assert.equal(contacted, false);
     await evaluateBudget(await Budget.findById(budget.id), { ...data, current: 101 });
     await evaluateBudget(await Budget.findById(budget.id), { ...data, current: 102 });
     assert.equal(await Incident.countDocuments({ sourceType: "budget" }), 2);

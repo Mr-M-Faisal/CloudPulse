@@ -60,7 +60,15 @@ export async function assume(account, factory = (opts) => new STSClient(opts)) {
     const identity = await session.send(new GetCallerIdentityCommand({}), signal);
     if (identity.Account !== account.account) throw new Error();
     return { ...options, region: account.region, credentials };
-  } catch {
+  } catch (cause) {
+    // Preserve a transient STS response internally without exposing its content.
+    if (cause.$metadata?.httpStatusCode >= 500 || cause.$metadata?.httpStatusCode === 429 ||
+        ["ThrottlingException", "Throttling", "TimeoutError", "AbortError"].includes(cause.name)) {
+      const temporary = new HttpError(503, "AWS is temporarily unavailable. Retry later.");
+      temporary.rateLimited = cause.$metadata?.httpStatusCode === 429 || cause.name?.startsWith("Throttling");
+      temporary.$response = { headers: { "retry-after": cause.$response?.headers?.["retry-after"] } };
+      throw temporary;
+    }
     throw new HttpError(
       403,
       "Could not confirm AWS account. Check the source identity, role, account number and external ID.",

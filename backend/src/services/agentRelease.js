@@ -26,8 +26,16 @@ export async function checkPublished(api) {
   try {
     await Promise.all([["install.sh", release.script], ["agent.zip", release.archive]].map(async ([file, expected]) => {
       const response = await fetch(new URL(file, root), { redirect: "error", signal: AbortSignal.timeout(12000) });
-      if (!response.ok || Number(response.headers.get("content-length")) > 1048576 ||
-          !expected.equals(Buffer.from(await response.arrayBuffer()))) throw new Error();
+      if (!response.ok || Number(response.headers.get("content-length")) > 1048576) {
+        await response.body?.cancel();
+        throw new Error();
+      }
+      let offset = 0;
+      for await (const chunk of response.body) {
+        if (!expected.subarray(offset, offset + chunk.length).equals(chunk)) throw new Error();
+        offset += chunk.length;
+      }
+      if (offset !== expected.length) throw new Error();
     }));
   } catch {
     throw new HttpError(503, "Could not verify the published installer. Try again or ask your administrator to check the public API URL.");

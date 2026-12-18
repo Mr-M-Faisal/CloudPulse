@@ -1,3 +1,4 @@
+import { unusualLoad } from "../services/baseline.js";
 import { z } from "zod";
 import { Server } from "../models/Server.js";
 import { Incident } from "../models/Incident.js";
@@ -71,6 +72,11 @@ async function review(server, window, now) {
   const incidents = await Incident.find({ serverId, owner: server.owner, status: "open" })
     .select("title detail")
     .limit(10);
+  if (!incidents.length && result.score !== null && minutes.length >= 105) {
+    const periods = await Incident.find({ owner: server.owner, serverId,
+      resolvedAt: { $gte: new Date(+now - day) } }).select("openedAt resolvedAt").limit(21).lean();
+    if (periods.length <= 20) result.advice.push(...unusualLoad(minutes, periods, now, server.id));
+  }
   const projects = await Project.find({ owner: server.owner, servers: serverId }).distinct("_id");
   const failures = projects.length ? await Run.countDocuments({
     owner: server.owner,

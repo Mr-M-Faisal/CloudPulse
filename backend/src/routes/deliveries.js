@@ -1,3 +1,5 @@
+import { ops } from "../operations/runtime.js";
+import { providerFailure } from "../operations/policy.js";
 import express from "express";
 import mongoose from "mongoose";
 import { rateLimit } from "express-rate-limit";
@@ -36,6 +38,9 @@ export const Project = model(
     error: String,
     attempted: Date,
     failures: Number,
+    blocked: Boolean,
+    retryUntil: Date,
+    category: String,
   },
   [
     [{ owner: 1, provider: 1, remote: 1, workflow: 1, branch: 1, account: 1 }, { unique: true }],
@@ -170,7 +175,8 @@ async function alerts(p) {
 export async function reconcile(scope) {
   const now = Date.now();
   const project = await Project.findOneAndUpdate(
-    { ...scope, lease: { $lte: new Date() } },
+    { ...scope, lease: { $lte: new Date() },
+      $and: [{ $or: [{ retryUntil: null }, { retryUntil: { $lte: new Date() } }] }] },
     { attempted: new Date(now), lease: new Date(now + 90000), next: new Date(now + 15 * 60000) },
     { returnDocument: "after" },
   ).select("+credential");
@@ -184,24 +190,31 @@ export async function reconcile(scope) {
       token: project.credential && unseal(project.credential, context(project)),
     });
     const records = await remote(auth, project);
-    if (!(await Project.exists(match))) return;
+    if (Date.now() >= +project.lease || !(await Project.exists(match))) throw offline();
     for (const record of records.slice(0, 30)) {
       const row = normalize(project, record);
       if (!row || row.start < new Date(now - 90 * 86400000)) continue;
       const filter = { owner: project.owner, project: project.id, external: row.external };
       const prior = await Run.findOne(filter);
       if (prior && (prior.updated > row.updated || (prior.end && !row.end))) continue;
-      await Run.updateOne(filter, { $set: row }, { upsert: true });
+      if (Date.now() >= +project.lease) throw offline();
+      if (prior) {
+        await Run.updateOne({ ...filter, updated: prior.updated, end: prior.end ?? null }, { $set: row });
+      } else {
+        await Run.updateOne(filter, { $setOnInsert: row }, { upsert: true });
+      }
     }
-    if (await Project.exists(match)) await alerts(project);
-    await Project.updateOne(match, { synced: new Date(), error: null, failures: 0 });
-  } catch {
-    const failures = Math.min(5, (project.failures || 0) + 1);
-    const delay = 15 * 60000 * 2 ** (failures - 1);
+    if (Date.now() >= +project.lease || !(await Project.exists(match))) throw offline();
+    await alerts(project);
+    const saved = await Project.updateOne(match, { synced: new Date(), error: null, failures: 0, blocked: false, category: null });
+    if (!saved.matchedCount) throw offline();
+    if (project.failures) ops.log({ event: "deployment_sync_recovered", attempts: project.failures });
+  } catch (error) {
+    const failure = providerFailure(project, error, 15 * 60000);
+    ops.log({ event: "deployment_sync_failed", level: failure.blocked ? "error" : "warn", ...failure });
     await Project.updateOne(match, {
-      error: offline().message,
-      failures,
-      next: new Date(Date.now() + delay),
+      ...failure,
+      error: failure.blocked ? "Automatic sync paused. Verify access and sync manually." : offline().message,
     });
     throw offline();
   } finally {
@@ -209,10 +222,10 @@ export async function reconcile(scope) {
   }
 }
 export async function deploymentJob() {
-  const p = await Project.findOne({ next: { $lte: new Date() }, lease: { $lte: new Date() } })
+  const p = await Project.findOne({ blocked: { $ne: true }, next: { $lte: new Date() }, lease: { $lte: new Date() } })
     .select("_id owner")
     .sort({ next: 1 });
-  if (p) await reconcile({ _id: p.id, owner: p.owner });
+  if (p) await reconcile({ _id: p.id, owner: p.owner, blocked: { $ne: true }, next: { $lte: new Date() } });
 }
 export function githubHook() {
   const router = express.Router();
@@ -341,12 +354,12 @@ export function deliveryRoutes(secret) {
         (r) => r.id === p.remote,
       ),
     );
-    const changes = { credential: seal(token, context(p)), name: verified.name, next: new Date() };
+    const changes = { credential: seal(token, context(p)), name: verified.name, blocked: false, failures: 0, next: new Date(Math.max(Date.now(), +p.retryUntil || 0)) };
     if (p.provider === "github" && (hook || p.hook)) {
       changes.hook = seal(hook || unseal(p.hook, context(p) + ":hook"), context(p) + ":hook");
       changes.hasHook = true;
     }
-    required(await Project.findOneAndUpdate(owned(req), changes));
+    required(await Project.findOneAndUpdate({ ...owned(req), lease: { $lte: new Date() } }, changes));
     await audit(req.userId, p.provider, p.id, "credentials rotated");
     res.sendStatus(204);
   });

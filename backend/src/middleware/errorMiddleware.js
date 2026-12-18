@@ -1,3 +1,5 @@
+import { classify } from "../operations/policy.js";
+
 export class HttpError extends Error {
   constructor(status, message) {
     super(message);
@@ -25,8 +27,7 @@ export function errorMiddleware(error, _request, response, next) {
   if (["encoding.unsupported", "charset.unsupported"].includes(error.type)) {
     return response.status(415).json({ message: "Unsupported request encoding." });
   }
-  if (error.code === 50 || ["MongoWaitQueueTimeoutError", "MongoServerSelectionError",
-    "MongooseServerSelectionError", "MongoNetworkTimeoutError"].includes(error.name)) {
+  if (["RESOURCE_EXHAUSTION", "DATABASE_UNAVAILABLE", "DATABASE_OPERATION_TIMEOUT"].includes(classify(error))) {
     return response.set("Retry-After", "5").status(503).json({ message: "Database temporarily unavailable." });
   }
   return response.status(500).json({ message: "The server could not complete your request." });

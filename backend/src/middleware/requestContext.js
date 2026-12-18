@@ -1,3 +1,4 @@
+import { observe } from "../operations/runtime.js";
 import { randomUUID } from "node:crypto";
 
 export function requestContext() {
@@ -15,6 +16,7 @@ export function requestContext() {
     const area = /^\/api\/v1\/(auth|servers|metrics|monitors|agent|webhooks|health)(?:\/|$)/.exec(request.path)?.[1];
     response.once("finish", () => {
       const status = response.statusCode;
+      observe(status, performance.now() - start, area === "metrics" && status === 201);
       const failure = status >= 500;
       if (!failure && (![401, 403, 429].includes(status) || Date.now() < nextWarning)) return;
       if (!failure) nextWarning = Date.now() + 1000;
@@ -28,6 +30,10 @@ export function requestContext() {
     });
     if (request.app.locals.draining) {
       return response.set("Retry-After", "5").status(503).json({ message: "Service restarting." });
+    }
+    if (request.app.locals.persistenceReady && !request.app.locals.persistenceReady() &&
+        request.path.startsWith("/api/v1/") && area !== "health" && request.method !== "OPTIONS") {
+      return response.set("Retry-After", "5").status(503).json({ message: "Database temporarily unavailable." });
     }
     next();
   };

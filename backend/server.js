@@ -1,3 +1,5 @@
+import { startDiagnostics } from "./src/operations/runtime.js";
+import { isDatabaseConnected } from "./src/config/db.js";
 import mongoose from "mongoose";
 import { once } from "node:events";
 import { createServer } from "node:http";
@@ -35,6 +37,7 @@ async function start() {
     throw new Error(`MongoDB initialization failed (${error.name}). Check MONGODB_URI and database availability.`);
   }
 
+  app.locals.persistenceReady = isDatabaseConnected;
   const server = createServer(app);
   const io = createSocketServer(server, { frontendUrl: env.FRONTEND_URL, jwtSecret: env.JWT_SECRET });
   try {
@@ -45,11 +48,13 @@ async function start() {
     throw error;
   }
 
+  const stopDiagnostics = startDiagnostics(mongoose.connection, io, env);
   const stopJobs = startJobs(env, (updated) => emitServerStatus(io, updated));
   console.log(`CloudPulse API listening on port ${env.PORT}.`);
 
   let draining = false;
   async function shutdown() {
+    stopDiagnostics();
     await Promise.all([stopJobs(), io.close()]);
     cloudWatch?.close();
     await disconnectDatabase();

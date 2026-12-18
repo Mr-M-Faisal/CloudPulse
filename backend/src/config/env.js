@@ -12,6 +12,8 @@ const schema = z.object({
   PUBLIC_API_URL: z.string().regex(/^https:\/\/[a-zA-Z0-9.-]+(:[0-9]+)?\/api\/v1$/)
     .refine((url) => URL.canParse(url) && new URL(url).port !== "0").optional(),
   AGENT_ENROLLMENT_TTL_SECONDS: z.coerce.number().int().min(60).max(1800).default(600),
+  OPERATIONS_INTERVAL_SECONDS: z.coerce.number().int().min(15).max(900).default(60),
+  OPERATIONS_RSS_MB: z.coerce.number().int().min(64).max(65536).default(400),
   PORT: z.coerce.number().int().min(1).max(65535).default(5000),
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   MONGODB_URI: z.string().regex(/^mongodb(?:\+srv)?:\/\/\S+$/),
