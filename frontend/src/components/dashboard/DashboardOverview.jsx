@@ -74,13 +74,15 @@ function Costs({ account }) {
   );
 }
 function Health() {
-  const { data, error } = useResource("/infrastructure-health");
+  const [revision, retry] = useState(0);
+  const { data, error } = useResource("/infrastructure-health", revision);
   return (
     <section className="panel cp-stack p-5">
       <Link className="cp-row" href="/infrastructure-health">
         <h2>Health & recommendations</h2>View all →
       </Link>
-      {error ||
+      {error ? <div role="alert">{error} <button type="button" className="action action-secondary"
+        onClick={() => retry(value => value + 1)}>Retry health review</button></div> :
         data?.records.map((r) => (
           <div key={r.serverId}>
             <div className="cp-row">

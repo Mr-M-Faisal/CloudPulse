@@ -57,12 +57,21 @@ export function useSocket() {
       scheduleReconnect();
     }
     function resume() {
-      if (document.hidden || socket.connected || sessionExpired) return;
+      if (document.hidden || sessionExpired) return;
+      if (socket.connected) {
+        setConnectionCount(count => count + 1);
+        router.refresh();
+        return;
+      }
       if (failures >= 8 || !retryTimer) {
         failures = 0;
         reconnect();
       }
     }
+    function restorePage(event) {
+      if (event.persisted) resume();
+    }
+    window.addEventListener("pageshow", restorePage);
     window.addEventListener("online", resume);
     document.addEventListener("visibilitychange", resume);
     socket.on("connect_error", reconnect);
@@ -93,6 +102,7 @@ export function useSocket() {
 
     socket.connect();
     return () => {
+      window.removeEventListener("pageshow", restorePage);
       window.removeEventListener("online", resume);
       document.removeEventListener("visibilitychange", resume);
       abort.abort();
