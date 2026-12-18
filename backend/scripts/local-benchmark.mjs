@@ -1,6 +1,7 @@
 // Local fixture only. No provider calls, jobs or external Mongo hosts.
 import { randomUUID, randomBytes } from "node:crypto";
 import { once } from "node:events";
+import { monitorEventLoopDelay } from "node:perf_hooks";
 import { availableParallelism } from "node:os";
 import mongoose from "mongoose";
 import { createApp } from "../src/app.js";
@@ -97,6 +98,15 @@ try {
   );
   const size = await Metric.aggregate([{ $limit: 1 }, { $project: { bytes: { $bsonSize: "$$ROOT" } } }]);
   console.log("metricBSON", size[0].bytes);
+  const lag = monitorEventLoopDelay({ resolution: 10 });
+  lag.enable();
+  let checkedOut = 0, peak = 0, latency = 0, completed = 0;
+  const driver = mongoose.connection.getClient();
+  driver.on("connectionCheckedOut", () => { peak = Math.max(peak, ++checkedOut); });
+  driver.on("connectionCheckedIn", () => checkedOut--);
+  driver.on("commandSucceeded", event => { latency += event.duration; completed++; });
+  const collection = await mongoose.connection.db.command({ collStats: Metric.collection.name });
+  console.log("indexBytes", collection.totalIndexSize, "avgBson", collection.avgObjSize);
   async function measure(label, n, width, work) {
     const cpu = process.cpuUsage(),
       t = performance.now(),
@@ -138,6 +148,7 @@ try {
         .join("|"),
     );
   }
+  await measure("firstLogin", 1, 1, () => request("/auth/login", login));
   await measure("login", 3, 1, () => request("/auth/login", login));
   for (const width of [1, 10, 25, 50, 100])
     await measure("post" + width, width * 3, width, (j) =>
@@ -160,8 +171,8 @@ try {
     costs: "/costs",
     health: "/infrastructure-health",
   })) {
-    await request(path);
-    await measure(k, 12, 1, () => request(path));
+    await measure("first-" + k, 1, 1, () => request(path));
+    await measure(k, 20, 1, () => request(path));
   }
   await AlertRule.create({
     name: "Test",
@@ -172,7 +183,9 @@ try {
     consecutiveReadings: 2,
     evaluationStartedAt: new Date(),
   });
-  await measure("idleRule", 12, 1, () => runAlertEvaluation(120));
+  await measure("idleRule", 20, 1, () => runAlertEvaluation(120));
+  lag.disable();
+  console.log("loopP95ms", lag.percentile(95) / 1e6, "poolPeak", peak, "dbMeanMs", latency / completed);
 } finally {
   api.close();
   if (mongoose.connection.name === dbName) await mongoose.connection.dropDatabase();

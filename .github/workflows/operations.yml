@@ -73,6 +73,10 @@ jobs:
           curl --retry 15 --retry-delay 1 --retry-connrefused -fsS "$NEXT_PUBLIC_API_URL/health"
           curl --retry 15 --retry-delay 1 --retry-connrefused -fsS "$FRONTEND_URL" -o /dev/null
           node frontend/tests/onboarding.cjs
+          kill -TERM "$backend"
+          wait "$backend"
+          trap 'kill "$web" 2>/dev/null || true' EXIT
+          node frontend/tests/recovery.cjs
   periodic-agent:
     if: github.event_name != 'pull_request'
     uses: ./.github/workflows/agent-ci.yml
