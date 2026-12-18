@@ -179,7 +179,7 @@ export default function MonitoringDashboard({ serverId, serverStatus, children }
           <div
             role="group"
             aria-label="History range"
-            className="inline-flex flex-wrap gap-1 rounded-lg border border-line bg-canvas p-1"
+            className="cp-history-range inline-flex flex-wrap gap-1 rounded-lg border border-line bg-canvas p-1"
           >
             {ranges.map(({ key, label }) => (
               <button

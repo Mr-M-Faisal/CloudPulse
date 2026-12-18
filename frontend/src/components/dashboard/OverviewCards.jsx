@@ -11,7 +11,7 @@ const cards = [
     color: "text-(--chart-memory)",
     format: formatPercent,
   },
-  { label: "Disk usage", key: "diskUsage", icon: HardDrive, color: "text-warning", format: formatPercent },
+  { label: "Disk usage", key: "diskUsage", icon: HardDrive, color: "text-(--chart-disk)", format: formatPercent },
   { label: "Uptime", key: "uptimeSeconds", icon: Clock3, color: "text-(--chart-uptime)", format: formatDuration },
 ];
 
@@ -32,6 +32,7 @@ export default function OverviewCards({ reading, history = [] }) {
       {cards.map(({ label, key, icon: Icon, color, format }) => (
         <div
           key={key}
+          data-metric={key}
           title={
             key === "uptimeSeconds"
               ? "Time since last system boot"

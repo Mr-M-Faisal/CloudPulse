@@ -8,11 +8,11 @@
   --line: #273949;
   --ink: #f1f5f9;
   --muted: #a6b7c9;
-  --color-canvas: light-dark(#f8fafc, var(--night));
+  --color-canvas: light-dark(#f0f4fa, var(--night));
   --color-surface: light-dark(#fff, var(--panel));
-  --rail: light-dark(#fff, var(--side));
-  --raised: light-dark(#eaf0f6, var(--level));
-  --color-line: light-dark(#dce4ee, var(--line));
+  --rail: light-dark(#fafcff, var(--side));
+  --raised: light-dark(#eaf0f8, var(--level));
+  --color-line: light-dark(#dce5f0, var(--line));
   --color-muted: light-dark(#475569, var(--muted));
   --color-ink: light-dark(#0f172a, var(--ink));
   --input-line: light-dark(#788799, #687f94);
@@ -21,15 +21,24 @@
   --color-danger: light-dark(#ae1939, #ff868f);
   --info: light-dark(#17549c, #80bbff);
   --purple: light-dark(#6340ad, #b5a2ff);
+  --nav-base: light-dark(#10243a, var(--side));
+  --nav-end: light-dark(#0b1c30, var(--side));
+  --summary-servers: #2563eb;
+  --summary-endpoints: #047857;
+  --summary-incidents: #c2410c;
+  --summary-rules: #7c3aed;
+  --shadow-panel: 0 3px 10px light-dark(#193e6810, transparent);
+  --shadow-float: 0 12px 32px light-dark(#17365424, transparent);
   --chart-grid: var(--color-line);
   --chart-axis: var(--color-muted);
   --chart-tooltip: var(--color-surface);
-  --chart-cpu: var(--purple);
-  --chart-memory: light-dark(#006759, #63e6be);
-  --chart-disk: var(--color-warning);
-  --chart-uptime: light-dark(#ac3976, #f6a6d4);
-  --chart-received: var(--info);
-  --chart-sent: light-dark(#006074, #6de5e7);
+  --chart-cpu: light-dark(#7c3aed, var(--purple));
+  --chart-memory: light-dark(#0f766e, #63e6be);
+  --chart-disk: light-dark(#b45309, var(--color-warning));
+  --chart-uptime: light-dark(#be185d, #f6a6d4);
+  --chart-received: light-dark(#2563eb, var(--info));
+  --chart-sent: light-dark(#087590, #6de5e7);
+  --chart-sent-stroke: light-dark(#0891b2, #6de5e7);
   --overlay: #030811aa;
   --color-brand: light-dark(var(--strong), var(--bright));
   --color-accent: var(--color-brand);
@@ -58,7 +67,7 @@
   --muted: #acacac;
 }
 [data-accent="mint"] {
-  --strong: #006e62;
+  --strong: #0f766e;
   --bright: #63e6be;
 }
 [data-accent="blue"] {
@@ -157,7 +166,7 @@
 }
 :root[data-theme="light"],
 :root[data-theme="system"] {
-  --public-bg: light-dark(#f8fafc, #080e17);
+  --public-bg: light-dark(#f0f4fa, #080e17);
   --halo: light-dark(var(--hover), #113539);
 }
 :root:is([data-theme="light"], [data-theme="system"]) :is(.auth-shell, .public-shell) {

@@ -111,6 +111,12 @@ async function run() {
               color("color-brand"),
               color("color-success"),
               color("color-danger"),
+              color("chart-cpu"),
+              color("chart-memory"),
+              color("chart-disk"),
+              color("chart-uptime"),
+              getComputedStyle(el.querySelector(".cp-rail")).backgroundImage,
+              getComputedStyle(el.querySelector(".cp-rail [aria-current]")).color,
             ];
           });
           assert.deepEqual(result.slice(0, 3), [
@@ -119,7 +125,15 @@ async function run() {
             mode === "system" ? scheme : mode === "light" ? "light" : "dark",
           ]);
           if (mode === "amoled") assert.equal(result[3], "rgb(0, 0, 0)");
-          assert.ok(!result.slice(5).includes(result[4]), "accent reused status");
+          if (result[2] === "light") {
+            assert.equal(result[3], "rgb(240, 244, 250)");
+            assert.deepEqual(result.slice(7, 11), [
+              "rgb(124, 58, 237)", "rgb(15, 118, 110)", "rgb(180, 83, 9)", "rgb(190, 24, 93)",
+            ]);
+            assert.match(result[11], /rgb\(16, 36, 58\)/);
+            assert.notEqual(result[12], result[4], "rail uses the bright accent variant");
+          }
+          assert.ok(!result.slice(5, 7).includes(result[4]), "accent reused status");
           if (
             (mode === "dark" && id === "mint") ||
             (mode === "light" && id === "blue") ||
