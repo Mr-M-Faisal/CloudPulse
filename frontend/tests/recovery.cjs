@@ -1,5 +1,5 @@
 // Run with a local production Next build only. This fixture owns its API and database.
-const { chromium } = require(process.env.PLAYWRIGHT_CORE || "playwright-core");
+const engines = require(process.env.PLAYWRIGHT_CORE || "playwright-core");
 const { randomUUID } = require("node:crypto");
 const { createServer } = require("node:http");
 const { once } = require("node:events");
@@ -30,7 +30,10 @@ async function run() {
   try {
     http.listen(18503, "127.0.0.1");
     await once(http, "listening");
-    browser = await chromium.launch({ executablePath: process.env.CHROME_PATH });
+    const engine = process.env.CP_BROWSER || "chrome";
+    browser = ["firefox", "webkit"].includes(engine)
+      ? await engines[engine].launch()
+      : await engines.chromium.launch({ executablePath: process.env.CHROME_PATH });
     const context = await browser.newContext({ viewport: { width: 1366, height: 900 } });
     const page = await context.newPage();
     page.setDefaultTimeout(12000);
@@ -69,7 +72,7 @@ async function run() {
     await check(false);
     await check(true);
     console.log("J4 endpoint failure and recovery passed");
-    const response = await page.request.post(site + "/api/v1/servers", { data: { name: "QA server" } });
+    const response = await page.request.post(site + "/api/v1/servers", { data: { name: "QA server " + "x".repeat(40) } });
     const { server } = await response.json();
     const credentials = generateAgentToken();
     await Server.updateOne({ _id: server.id }, { agentTokenHash: credentials.hash });
@@ -84,7 +87,7 @@ async function run() {
       const reading = await fetch("http://127.0.0.1:18503/api/v1/metrics", {
         method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + credentials.token },
         body: JSON.stringify({ cpuUsage, memoryUsage: 0, diskUsage: 20, networkBytesSent: 0, networkBytesReceived: 0,
-          serverId: server.id, timestamp: new Date().toISOString(), uptimeSeconds: 1234 }),
+          serverId: server.id, timestamp: new Date(Date.now() - (cpuUsage > 80 ? 60000 : 0)).toISOString(), uptimeSeconds: cpuUsage > 80 ? 1174 : 1234 }),
       });
       assert.equal(reading.status, 201);
       await runAlertEvaluation(120);
@@ -98,6 +101,7 @@ async function run() {
     };
     await go("/servers/" + server.id);
     await page.getByText("Live", { exact: true }).waitFor();
+    await require("./responsive.cjs").responsive(page);
     const other = await page.context().newPage();
     await other.goto(site + "/dashboard");
     await count(2);
@@ -121,6 +125,6 @@ async function run() {
   }
 }
 run().catch(error => {
-  console.error(error.name, error.stack.split("\n").filter(line => line.includes("recovery.cjs")).slice(0, 2));
+  console.error(error.name, error.stack.split("\n").filter(line => /recovery|responsive/.test(line)).slice(0, 2));
   process.exitCode = 1;
 });
