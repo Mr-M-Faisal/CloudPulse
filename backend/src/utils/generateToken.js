@@ -1,3 +1,4 @@
+import { createHash, randomUUID } from "node:crypto";
 import jwt from "jsonwebtoken";
 
 export const sessionCookie = "cloudpulse_session";
@@ -12,6 +13,7 @@ export function generateToken(userId, secret) {
     ...tokenScope,
     algorithm: "HS256",
     subject: userId,
+    jwtid: randomUUID(),
     expiresIn: sessionSeconds,
   });
 }
@@ -29,11 +31,12 @@ function verifyScopedToken(token, secret, scope) {
 
 export function verifyToken(token, secret) {
   const payload = verifyScopedToken(token, secret, tokenScope);
-  return { userId: payload.sub, expiresAt: payload.exp * 1000 };
+  return { userId: payload.sub, expiresAt: payload.exp * 1000,
+    sessionId: createHash("sha256").update(token).digest("hex") };
 }
 
-export function generateSocketTicket({ userId, expiresAt }, secret) {
-  return jwt.sign({ sessionExpiresAt: expiresAt }, secret, {
+export function generateSocketTicket({ userId, expiresAt, sessionId }, secret) {
+  return jwt.sign({ sessionExpiresAt: expiresAt, sessionId }, secret, {
     ...socketScope,
     algorithm: "HS256",
     subject: userId,
@@ -47,5 +50,5 @@ export function verifySocketTicket(token, secret) {
     throw new Error("The session has expired.");
   }
 
-  return { userId: payload.sub, expiresAt: payload.sessionExpiresAt };
+  return { userId: payload.sub, sessionId: payload.sessionId, expiresAt: payload.sessionExpiresAt };
 }

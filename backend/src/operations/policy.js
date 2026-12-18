@@ -5,6 +5,7 @@ export function classify(error) {
   const name = error?.name;
   const code = error?.code;
   if (code === 18 || code === "EAUTH" || status === 401 || name === "ExpiredTokenException") return "AUTHENTICATION_FAILED";
+  if (status === 408) return "CONNECTION_TIMEOUT";
   if (status === 429 || ["ThrottlingException", "Throttling", "TooManyRequestsException"].includes(name) || error?.rateLimited) return "PROVIDER_RATE_LIMITED";
   if (status === 403 || ["AccessDeniedException", "AccessDenied"].includes(name)) return "AUTHORIZATION_FAILED";
   if (code === 11000 || status === 409) return "DATA_INTEGRITY_CONFLICT";

@@ -49,27 +49,48 @@ export async function ingestMetric(agent, { serverId, timestamp, ...readings }, 
     : agent;
   // First delivery with a replacement credential must still complete enrollment.
   // Compare and write atomically. A delayed packet belongs in history only.
-  const current = stored && !agent.pendingTokenHash ? {
-    ...credential, $or: [{ lastSampleAt: { $exists: false } }, { lastSampleAt: { $lt: timestamp } }],
-  } : credential;
+  const current = {
+    ...credential, $or: [{ lastSampleAt: null, lastSeenAt: null }, { lastSampleAt: { $lt: timestamp } }],
+  };
   const projection = { owner: 1, lastSeenAt: 1, updatedAt: 1 };
-  const server = !stored ? await Server.findOne(credential, projection).lean() : await Server.findOneAndUpdate(current, {
+  const promote = agent.pendingTokenHash ? {
+    agentTokenHash: agent.pendingTokenHash, installedAt: new Date(now), setupState: "connected",
+  } : {};
+  const clearPending = agent.pendingTokenHash ? { $unset: { pendingTokenHash: 1, setupId: 1, setupExpiresAt: 1 } } : {};
+  const update = {
     $max: { lastSeenAt: result.value.receivedAt, lastSampleAt: timestamp },
     $set: {
       status: "online",
       detectedHostname: readings.hostname,
       os: readings.os,
       ...(readings.agentVersion && { agentVersion: readings.agentVersion }),
-      ...(agent.pendingTokenHash && {
-        agentTokenHash: agent.pendingTokenHash, installedAt: new Date(now),
-        setupState: "connected", agentVersion: readings.agentVersion || "unknown",
-      }),
+      ...promote,
+      ...(agent.pendingTokenHash && !readings.agentVersion && { agentVersion: "unknown" }),
     },
-    ...(agent.pendingTokenHash && { $unset: { pendingTokenHash: 1, setupId: 1, setupExpiresAt: 1 } }),
-  }, { projection, returnDocument: "after" }).lean();
-  if (!server && stored && !agent.pendingTokenHash) {
-    const existing = await Server.exists({ ...credential, lastSampleAt: { $gte: timestamp } });
-    if (existing) return { stored, historical: true };
+    ...clearPending,
+  };
+  const options = { projection, returnDocument: "after" };
+  let server = stored ? await Server.findOneAndUpdate(current, update, options).lean()
+    : await Server.findOne(credential, projection).lean();
+  if (!server && stored) {
+    // Only legacy rows with a heartbeat lack a watermark. Use indexed history
+    // once and recheck the credential and watermark at write time.
+    const legacy = { ...credential, lastSampleAt: null, lastSeenAt: { $ne: null } };
+    if (await Server.exists(legacy)) {
+      const latest = await Metric.findOne({ serverId }).sort({ timestamp: -1 }).select("timestamp").lean();
+      if (latest && latest.timestamp > timestamp) {
+        await Server.updateOne(legacy, { $set: { lastSampleAt: latest.timestamp } }, { timestamps: false });
+      } else {
+        server = await Server.findOneAndUpdate(legacy, update, options).lean();
+      }
+    }
+    if (!server) {
+      const historical = { ...credential, lastSampleAt: { $gte: timestamp } };
+      const valid = agent.pendingTokenHash
+        ? await Server.updateOne(historical, { $set: promote, ...clearPending }).then(r => r.matchedCount)
+        : await Server.exists(historical);
+      if (valid) return { stored, historical: true };
+    }
   }
   if (!server) {
     throw new HttpError(401, "Invalid agent credentials.");

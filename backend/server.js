@@ -40,6 +40,7 @@ async function start() {
   app.locals.persistenceReady = isDatabaseConnected;
   const server = createServer(app);
   const io = createSocketServer(server, { frontendUrl: env.FRONTEND_URL, jwtSecret: env.JWT_SECRET });
+  app.locals.io = io;
   try {
     server.listen(env.PORT, env.CLOUDPULSE_BEANSTALK ? "127.0.0.1" : undefined);
     await once(server, "listening");

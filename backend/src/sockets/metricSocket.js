@@ -5,6 +5,7 @@ export function joinMetricRoom(socket) {
   const deadline = setTimeout(() => socket.disconnect(true), Math.max(0, expiresAt - Date.now()));
   deadline.unref();
   socket.once("disconnect", () => clearTimeout(deadline));
+  if (socket.data.session.sessionId) socket.join("session:" + socket.data.session.sessionId);
   socket.join(ownerRoom(userId));
 }
 

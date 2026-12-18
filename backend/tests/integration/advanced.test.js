@@ -43,9 +43,11 @@ test(
     const token = randomUUID(),
       hook = randomUUID();
     const session = { provider: "github", token };
+    let unavailable = false;
     let conclusion = "failure";
     t.mock.method(global, "fetch", async (url) => {
       assert.equal(url.origin, "https://api.github.com");
+      if (unavailable) return new Response("", { status: 503 });
       if (url.pathname === "/user/repos") return Response.json([{ id: 42, full_name: "owner/demo" }]);
       return Response.json({
         workflow_runs: [
@@ -86,9 +88,15 @@ test(
     for (let i = 0; i < 2; i++)
       assert.equal((await call(webhook, payload, owner, "POST", headers)).status, 202);
     assert.equal(await mongoose.models.HookReceipt.countDocuments(), 1);
+    unavailable = true;
+    await assert.rejects(reconcile({ _id: project.id, owner }), { status: 503 });
+    assert.ok((await Project.findById(project.id)).error);
+    assert.equal(await Run.countDocuments(), 1);
+    unavailable = false;
     conclusion = "success";
     await reconcile({ _id: project.id, owner });
     assert.equal(await Run.countDocuments(), 1);
+    assert.equal((await Project.findById(project.id)).error, null);
     assert.equal(await Incident.countDocuments({ sourceType: "pipeline", status: "resolved" }), 1);
     await Run.updateOne({ project: project.id }, { updated: new Date(Date.now() + 120000) });
     conclusion = "failure";
