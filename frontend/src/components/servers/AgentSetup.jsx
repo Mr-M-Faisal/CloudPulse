@@ -43,7 +43,7 @@ export default function AgentSetup({ server }) {
   const expired = state === "expired" || (state === "waiting" && seconds === 0);
 
   async function generate(replace) {
-    if (replace && !window.confirm("Install a replacement agent? Any active key stops working after the replacement sends a reading.")) return;
+    if (replace && !window.confirm("Install a replacement agent for "+server.name+"? Any active key stops working after the replacement sends a reading.")) return;
     setSuccess(false);
     setBusy(true);
     setError("");
@@ -109,7 +109,7 @@ export default function AgentSetup({ server }) {
   }, [watching, busy, count, stream?.connectionCount, path, expires, router, server.lastSeenAt, server.installedAt, server.status]);
 
   async function stop(revoke) {
-    if (revoke && !window.confirm("Revoke all agent access and cancel setup? History will be retained.")) return;
+    if (revoke && !window.confirm("Revoke all agent access for "+server.name+" and cancel setup? History will be retained.")) return;
     setBusy(true);
     try {
       await api.delete(path + (revoke ? "/agent" : "/enrollment"));

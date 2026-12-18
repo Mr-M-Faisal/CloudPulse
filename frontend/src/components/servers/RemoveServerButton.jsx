@@ -4,7 +4,7 @@ import { useState } from "react";
 import { apiErrorMessage } from "@/lib/axios";
 import { removeServer } from "@/services/serverService";
 
-export default function RemoveServerButton({ id }) {
+export default function RemoveServerButton({ id,name }) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -32,12 +32,12 @@ export default function RemoveServerButton({ id }) {
 
   return (
     <div className="grid gap-3">
-      <p className="text-sm text-muted">Remove this server and invalidate its agent token?</p>
+      <p className="text-sm text-muted">Permanently remove {name} and invalidate its agent token? This cannot be undone.</p>
       <div className="flex flex-wrap gap-3">
         <button type="button" className="action bg-[#ad2447] text-white hover:bg-[#90203c]" onClick={confirmRemoval} disabled={busy}>
           {busy ? "Removing…" : "Confirm removal"}
         </button>
-        <button type="button" className="action action-secondary" onClick={cancel} disabled={busy}>Cancel</button>
+        <button type="button" className="action action-secondary" autoFocus onClick={cancel} disabled={busy}>Cancel</button>
       </div>
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
     </div>
