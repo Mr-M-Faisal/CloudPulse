@@ -83,7 +83,7 @@ try {
   });
   assert.equal(dashboard.status, 200);
   const html = await dashboard.text();
-  assert.match(html, /Monitoring overview/);
+  assert.match(html, /<h1\b[^>]*>Overview<\/h1>/);
   assert.match(html, /Container smoke server/);
   console.log("Verified registration, session, dashboard, telemetry history, and live WebSocket.");
 } finally {
