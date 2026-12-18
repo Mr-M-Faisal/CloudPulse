@@ -32,7 +32,7 @@ export default function Home() {
           <nav className="flex items-center gap-2 sm:gap-4" aria-label="Main navigation">
             <a href="#capabilities" className="hidden text-sm font-semibold text-muted hover:text-ink sm:inline">Features</a>
             <a href="#service-status" className="text-sm font-semibold text-muted hover:text-ink"><span className="hidden sm:inline">Service </span><span className="max-sm:capitalize">status</span></a>
-            <Link href="/login" className="action action-secondary">Sign in</Link>
+            <Link prefetch={false} href="/login" className="action action-secondary">Sign in</Link>
           </nav>
         </div>
       </header>
@@ -56,7 +56,7 @@ export default function Home() {
               Follow live metrics from your Linux servers, websites, and APIs. Catch downtime and trace incidents back to the source.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-5">
-              <Link href="/register" className="action action-primary min-h-12 px-5">Create account <ArrowRight size={17} aria-hidden="true" /></Link>
+              <Link prefetch={false} href="/register" className="action action-primary min-h-12 px-5">Create account <ArrowRight size={17} aria-hidden="true" /></Link>
               <a href="#capabilities" className="inline-flex items-center gap-2 rounded text-sm font-semibold text-ink hover:text-brand">Explore monitoring <ArrowDown size={15} aria-hidden="true" /></a>
             </div>
           </div>

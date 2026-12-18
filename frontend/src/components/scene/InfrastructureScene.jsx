@@ -12,6 +12,7 @@ export default function InfrastructureScene() {
   const [fallback, setFallback] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [spinning, setSpinning] = useState(false);
+  const [preview, setPreview] = useState(false);
   const spinLabel = spinning ? "Pause rotation" : "Start rotation";
 
   useEffect(() => {
@@ -30,6 +31,7 @@ export default function InfrastructureScene() {
     const element = canvas.current;
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
     const connection = navigator.connection;
+    const compact = matchMedia("(max-width: 900px)");
     let active = true;
     let started = false;
     let visible = false;
@@ -51,11 +53,16 @@ export default function InfrastructureScene() {
     }
 
     function start() {
-      if (!active || started || !visible || document.hidden) return;
+      if (!active || started) return;
+      // Keep the lightweight rotating rack on phones until the user asks for WebGL.
+      const usePreview = !requested && compact.matches;
+      setPreview(usePreview && visible && !document.hidden);
+      if (!visible || document.hidden) return;
       if (!requested && (motion.matches || connection?.saveData || /^(slow-)?2g$/.test(connection?.effectiveType))) {
         setSpinning(false);
         return;
       }
+      if (usePreview) return;
       started = true;
       // A CSS rack occupies the same space while the browser paints the hero.
       const quality = navigator.hardwareConcurrency <= 2 || navigator.deviceMemory <= 2 ? 0
@@ -95,6 +102,7 @@ export default function InfrastructureScene() {
     observer.observe(element);
     document.addEventListener("visibilitychange", schedule);
     motion.addEventListener("change", schedule);
+    compact.addEventListener("change", schedule);
 
     return () => {
       active = false;
@@ -102,6 +110,7 @@ export default function InfrastructureScene() {
       window.cancelIdleCallback?.(idle);
       observer.disconnect();
       motion.removeEventListener("change", schedule);
+      compact.removeEventListener("change", schedule);
       document.removeEventListener("visibilitychange", schedule);
       scene.current?.dispose();
       scene.current = null;
@@ -144,7 +153,7 @@ export default function InfrastructureScene() {
   }
 
   return (
-    <figure className="infrastructure-scene" data-expanded={expanded} data-spinning={ready && spinning}>
+    <figure className="infrastructure-scene" data-expanded={expanded} data-spinning={(ready || preview) && spinning}>
       <figcaption className="model-toolbar">
         <span><Box size={14} aria-hidden="true" /> Infrastructure model</span>
         <button className="model-mode" type="button" aria-pressed={expanded} onClick={() => setExpanded(!expanded)}>
@@ -166,7 +175,7 @@ export default function InfrastructureScene() {
         />
       </div>
       <div className="scene-caption" role="group" aria-label="Rotate the infrastructure model">
-        {ready && <button className="scene-control spin-control" type="button" aria-label={spinLabel} title={spinLabel} onClick={() => setSpinning(!spinning)}>
+        {(ready || preview) && <button className="scene-control spin-control" type="button" aria-label={spinLabel} title={spinLabel} onClick={() => setSpinning(!spinning)}>
           {spinning ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
         </button>}
         {ready ? <>

@@ -67,13 +67,27 @@ async function run() {
     await fallback.getByRole("button", { name: "Exploded view" }).click();
     assert.equal(await fallback.locator(".infrastructure-scene").getAttribute("data-expanded"), "true");
     await fallback.close();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript(() => {
+      const original = HTMLCanvasElement.prototype.getContext;
+      window.webglRequests = 0;
+      HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+        if (type === "webgl2") window.webglRequests++;
+        return original.call(this, type, ...args);
+      };
+    });
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.goto(site);
     await page.locator(".scene-viewport").scrollIntoViewIfNeeded();
+    await page.getByRole("button", { name: "Pause rotation" }).click();
+    await page.getByRole("button", { name: "Start rotation" }).click();
+    assert.equal(await page.evaluate(() => window.webglRequests), 0, "mobile preview created WebGL");
+    await page.getByRole("button", { name: "Load 3D" }).click();
     await page
       .locator('[data-renderer="webgl"], .scene-caption span:text("Static view")')
       .first()
       .waitFor({ timeout: 30000 });
+    assert.ok(await page.evaluate(() => window.webglRequests > 0), "manual WebGL activation");
     if (await page.locator('[data-renderer="webgl"]').count()) {
       await page.getByRole("button", { name: "Pause rotation" }).click();
       await page.getByRole("button", { name: "Rotate right" }).click();

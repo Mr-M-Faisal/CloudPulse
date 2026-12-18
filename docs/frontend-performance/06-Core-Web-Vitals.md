@@ -1,5 +1,25 @@
 # Core Web Vitals
 
+## Follow-up on PR 12
+
+Local production builds on the same Windows host, Chrome headless, Lighthouse 13.9.0 simulated mobile, normal motion, API health connected. The baseline is 6acc49a. The revision uses an animated CSS preview at widths up to 900 px and loads the interactive WebGL model on request. Wider displays retain automatic loading. The homepage no longer prefetches sign-in and registration. See the original phase results below for the earlier reduced-motion measurements.
+
+| Metric | Before, two runs | Revised, three runs |
+| --- | --- | --- |
+| Script transfer bytes | 329130 each | 154925 each |
+| Script requests | 13 | 9 |
+| Performance | 67, 61 | 61, 67, 71 |
+| Total blocking time in ms | 5254, 3567 | 2221, 5981, 2493 |
+| Largest contentful paint in ms | 836, 2563 | 2777, 785, 784 |
+| Layout shift | 0 | 0 |
+| Accessibility and best practices | 100 each | 100 each |
+
+Script transfer fell 52.9%. The large WebGL chunk previously accounted for a 938–1314 ms simulated task. It disappeared from initial navigation. Revised median blocking time was 2493 ms and median performance was 67. Both miss release targets. One run was slower than either baseline run. The browser benchmark index varied from 545 to 1428, so do not treat timing deltas as stable speedups.
+
+The revised trace recorded a 549 ms initial document layout and a 234 ms task around first paint with very little main-thread CPU time. A separate minimal HTML control scored 99 with 44 ms TBT. Simplifying the mobile background and removing filter effects produced scores of 60, 65 and 60, so those experimental styles were reverted. The final production build and functional suite used the original styles.
+
+To reproduce, use the isolated stack from report 01, run Lighthouse with performance, accessibility and best-practices categories on the root route, and keep the default mobile simulation. Compare identical hardware and browser settings. On Windows first run scripts/Use-TestCache.ps1 and write reports under .local-cache. Raw local runs are perftools/preopt1–2.json and perftools/light1–3.json within that directory. Profile document layout and frame presentation on an independent hardware-accelerated runner before promotion. Physical phone interaction and field INP remain unverified.
+
 ## Mobile lab results
 
 Lighthouse 13.9.0, headless Chrome, simulated mobile, loopback production homepage, three runs per build, database connected. Values are rounded medians. The final runs used the isolated Express app. No real-user p75, field INP, or production Core Web Vitals data is available.

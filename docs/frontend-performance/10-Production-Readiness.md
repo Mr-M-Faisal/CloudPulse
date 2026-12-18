@@ -1,5 +1,13 @@
 # Production Readiness
 
+## PR 12 follow-up
+
+The [latest measurements](06-Core-Web-Vitals.md) supersede the earlier homepage numbers for this local revision. Keep the release on hold. Median mobile Lighthouse performance is 67 and median TBT is 2493 ms. At widths up to 900 px, use Load 3D for interactive controls. The lighter preview supports rotation and pause.
+
+The follow-up passed the production build, lint, 45 backend tests, isolated restore, 14 agent tests using TEST_BASH set to Git Bash, candidate recovery, release integrity, eight workspace and release tests, and both production npm audits. Chrome passed the normal and throttled public checks, manual WebGL activation, onboarding, live ingestion and dashboard regression. The session probe was rerun against the authenticated workspace after its first selector matched both the loading and loaded states. Chrome, Edge, Firefox and WebKit passed recovery and responsive checks.
+
+The local Docker engine was stopped. The Linux rollback test requires flock, which Git Bash lacks. Repeat Container CI and hosted checks on this revision. Previous green checks cover only 6acc49a. No production or physical-device verification was performed.
+
 **Recommendation — hold production promotion.** The responsive changes passed local functional testing. The mobile performance and blocking targets failed. Physical device testing, field responsiveness and hosted CI remain open.
 
 ## Scope and evidence
