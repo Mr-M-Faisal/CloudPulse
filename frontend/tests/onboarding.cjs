@@ -121,7 +121,7 @@ async function test() {
     await page.route("**/api/v1/deployments**", route=>route.fulfill({json:route.request().url().includes("/runs/")
       ?{project,run:runs[0],rows:[]}:{projects:[project],runs,ready:true}}));
     await page.goto(site+"/deployments");
-    await page.getByText("Connect a project").click();
+    await page.locator("main summary:visible").filter({ hasText: /^Connect a project$/ }).click();
     await page.locator("input[name=token]").first().waitFor();
     await page.getByRole("button",{name:"Next",exact:true}).click();
     await page.getByText("2 / 2").waitFor();
@@ -136,8 +136,8 @@ async function test() {
     assert.deepEqual(browserErrors,[]);
     await page.goto(site+"/servers/"+serverId);
     page.once("dialog", dialog => dialog.accept());
-    await page.getByText("Manage Agent").click();
-    await page.getByText("Revoke agent access").click();
+    await page.getByRole("button", { name: "Manage Agent", exact: true }).click();
+    await page.getByRole("button", { name: "Revoke agent access", exact: true }).click();
     await page.getByText("revoked", { exact: true }).waitFor();
     console.log("Revocation passed");
   } finally { await browser.close(); }
