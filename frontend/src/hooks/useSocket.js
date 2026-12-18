@@ -34,7 +34,7 @@ export function useSocket() {
     });
 
     function scheduleReconnect() {
-      if (retryTimer || sessionExpired || abort.signal.aborted || !navigator.onLine) return;
+      if (failures >= 8 || retryTimer || sessionExpired || abort.signal.aborted || !navigator.onLine) return;
       const delay = Math.min(30_000, 1000 * 2 ** Math.min(failures++, 5));
       retryTimer = setTimeout(() => {
         retryTimer = undefined;
@@ -56,7 +56,15 @@ export function useSocket() {
       setStatus("reconnecting");
       scheduleReconnect();
     }
-    window.addEventListener("online", reconnect);
+    function resume() {
+      if (document.hidden || socket.connected || sessionExpired) return;
+      if (failures >= 8 || !retryTimer) {
+        failures = 0;
+        reconnect();
+      }
+    }
+    window.addEventListener("online", resume);
+    document.addEventListener("visibilitychange", resume);
     socket.on("connect_error", reconnect);
     socket.on("disconnect", reconnect);
     socket.on("metric:updated", (reading) => {
@@ -85,7 +93,8 @@ export function useSocket() {
 
     socket.connect();
     return () => {
-      window.removeEventListener("online", reconnect);
+      window.removeEventListener("online", resume);
+      document.removeEventListener("visibilitychange", resume);
       abort.abort();
       clearTimeout(retryTimer);
       socket.removeAllListeners();
