@@ -1,0 +1,11 @@
+# Upgrade a managed agent
+
+Version 1.1.0 is a local candidate for optional Docker telemetry and disk capacity bytes. The API still accepts 1.0.0 metrics. The original 1.0.0 files have separate pinned download paths. Existing installations continue unchanged until an operator chooses to upgrade. No background updater runs.
+
+1. Review [release preparation](Agent-Deployment.md). On staging verify both SHA-256 values and the published versioned files before issuing commands. Never change published bytes for a version.
+2. Confirm the existing registration, last seen time, server ID and recent history. Review host backups and access, select a maintenance window, and confirm the managed service and current symlink are intact. Stop for manual installations or custom unit changes and review [migration](One-Command-Agent-Installation.md).
+3. On that same server page open **Manage Agent → Generate replacement setup command**. Copy the short-lived command privately and run it on the intended Linux host. Avoid terminal recording and persistent shell history. Do not share the command or create another registration.
+4. Verify service status with `systemctl status cloudpulse-agent`. Check the new timestamp, version, same ID, retained history and fresh live samples. The first accepted replacement reading switches credentials. Setup collapses on connection and stays collapsed for previously connected offline hosts. Manage Agent retains troubleshooting, removal, replacement and revocation.
+5. Enable [Docker](Docker-Monitoring.md) separately if approved. Disk predictions need multiple days.
+
+If setup fails before activation, check the installer output, time, outbound HTTPS, systemd and existing service. The installer attempts restoration during a failed switch. Cancel a pending command if abandoning it. After activation the former credential cannot be reused. For a downgrade disable the Docker helper first and use a reviewed compatible installer and a fresh replacement command on the same registration. Keep a backend that accepts diskTotal and diskFree while any 1.1.0 agents are running. A forward fix is safer than restoring incompatible validation. Never reset Atlas or revoke a functioning key as a troubleshooting shortcut.

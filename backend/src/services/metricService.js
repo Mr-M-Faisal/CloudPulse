@@ -1,3 +1,4 @@
+import { Run, Project } from "../routes/deliveries.js";
 import mongoose from "mongoose";
 import { HttpError } from "../middleware/errorMiddleware.js";
 import { Metric } from "../models/Metric.js";
@@ -52,6 +53,7 @@ export async function ingestMetric(agent, { serverId, timestamp, ...readings }, 
       status: "online",
       detectedHostname: readings.hostname,
       os: readings.os,
+      ...(readings.agentVersion && { agentVersion: readings.agentVersion }),
       ...(agent.pendingTokenHash && {
         agentTokenHash: agent.pendingTokenHash, installedAt: new Date(now),
         setupState: "connected", agentVersion: readings.agentVersion || "unknown",
@@ -115,5 +117,7 @@ export async function getMetricChart(userId, serverId, range) {
     Metric.findOne({ serverId: metricServerId }).select("-_id -expiresAt").sort({ timestamp: -1 }).lean(),
   ]);
 
-  return { from, to, bucketMinutes, points, latest };
+  const projects=await Project.find({owner:userId,servers:serverId}).distinct("_id");
+  const markers=await Run.find({owner:userId,project:{$in:projects},kind:"deployment",status:"successful",end:{$gte:from,$lte:to}}).sort({end:-1}).limit(30).select("end");
+  return { from, to, bucketMinutes, points, latest, markers };
 }

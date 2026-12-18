@@ -1,3 +1,5 @@
+import { costJob } from "../routes/costs.js";
+import { deploymentJob } from "../routes/deliveries.js";
 import cron from "node-cron";
 import { createIncidentMailer } from "../services/emailService.js";
 import { runAlertEvaluation } from "./alertEvaluationJob.js";
@@ -8,6 +10,8 @@ import { runOfflineDetection } from "./offlineDetectionJob.js";
 export function startJobs(env, onStatus) {
   const mailer = createIncidentMailer(env);
   const definitions = [
+    ["deployment sync", "*/30 * * * * *", deploymentJob],
+    ["cost sync", "*/5 * * * *", costJob],
     ["endpoint health checks", "*/15 * * * * *", () => runHealthChecks()],
     ["offline detection", "*/15 * * * * *", () => runOfflineDetection({
       afterSeconds: env.OFFLINE_AFTER_SECONDS, emailEnabled: env.OFFLINE_EMAIL_ENABLED, onStatus,

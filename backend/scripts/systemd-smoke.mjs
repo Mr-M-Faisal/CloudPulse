@@ -51,6 +51,25 @@ try {
   }
   await install(false);
   await install(true);
+  // The workflow already runs a disposable MongoDB service in Docker.
+  const helper = "/opt/cloudpulse-agent/current/docker-monitor.sh";
+  const toggleDocker = mode => execFileSync("sudo", ["bash", helper, mode], { stdio: "ignore" });
+  toggleDocker("enable");
+  try {
+    let observed = false;
+    for (let i = 0; i < 65; i++) {
+      await sleep(2000);
+      const { latest } = await request("/docker/" + host.id);
+      if (latest?.state === "ok" && latest.items.some(c => c.state === "running")) {
+        observed = true;
+        break;
+      }
+    }
+    assert.ok(observed, "Expected sanitized inventory from the systemd timer");
+    assert.equal(await status(), "online");
+  } finally {
+    toggleDocker("disable");
+  }
   ctl("stop");
   await runOfflineDetection({ afterSeconds: 30, emailEnabled: false }, new Date(Date.now() + 60000));
   assert.equal(await status(), "offline");

@@ -1,6 +1,6 @@
 "use client";
 
-import { BellRing, Globe2, LayoutGrid, LogOut, Server, ShieldAlert } from "lucide-react";
+import { HeartPulse, GitBranch, Wallet, Boxes, BellRing, Globe2, LayoutGrid, LogOut, Server, ShieldAlert } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -10,9 +10,13 @@ import Brand from "./Brand";
 const sections = [
   { href: "/dashboard", name: "Overview", icon: LayoutGrid },
   { href: "/servers", name: "Servers", icon: Server },
+  { href: "/docker", name: "Docker", icon: Boxes },
   { href: "/monitors", name: "Monitors", icon: Globe2 },
   { href: "/alerts", name: "Alerts", icon: BellRing },
   { href: "/incidents", name: "Incidents", icon: ShieldAlert },
+  { href: "/deployments", name: "Deployments", icon: GitBranch },
+  { href: "/infrastructure-health", name: "Infrastructure Health", icon: HeartPulse },
+  { href: "/costs", name: "Cloud Costs", icon: Wallet },
 ];
 
 export default function Navbar({ user }) {
@@ -41,13 +45,13 @@ export default function Navbar({ user }) {
           <LogOut size={16} aria-hidden="true" /> Sign out
         </button>
       </div>
-      <nav aria-label="Dashboard navigation" className="workspace-nav flex flex-wrap gap-1 px-3 pb-3 sm:px-5 lg:grid lg:px-3 lg:pt-5">
+      <nav aria-label="Dashboard navigation" className="workspace-nav flex flex-wrap gap-1 px-3 pb-3 sm:px-5 lg:grid lg:overflow-y-auto lg:gap-2 lg:px-3 lg:pt-5">
         {sections.map(({ href, name, icon: Icon }) => {
           const active = pathname === href || pathname.startsWith(`${href}/`);
           return (
             <Link key={href} href={href} data-active={active} aria-current={pathname === href ? "page" : undefined}>
               <Icon size={17} aria-hidden="true" />
-              {name}
+              <span className="lg:hidden">{name==="Infrastructure Health"?"Health":name==="Cloud Costs"?"Costs":name==="Deployments"?"Delivery":name}</span><span className="hidden lg:inline">{name}</span>
             </Link>
           );
         })}

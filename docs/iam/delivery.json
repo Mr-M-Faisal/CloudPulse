@@ -1,0 +1,31 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": [
+        "codepipeline:ListPipelines",
+        "codebuild:ListProjects"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "eu-north-1"
+        }
+      }
+    },
+    {
+      "Effect": "Allow",
+      "Action": "codepipeline:ListPipelineExecutions",
+      "Resource": "arn:aws:codepipeline:eu-north-1:222222222222:REPLACE_PIPELINE"
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "codebuild:ListBuildsForProject",
+        "codebuild:BatchGetBuilds"
+      ],
+      "Resource": "arn:aws:codebuild:eu-north-1:222222222222:project/REPLACE_PROJECT"
+    }
+  ]
+}

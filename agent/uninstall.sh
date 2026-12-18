@@ -8,6 +8,7 @@ target=$(readlink current)
 [[ $target =~ ^release\.[a-zA-Z0-9]{8}$ && -f $target/.managed && ! -L $target ]]
 unit=/etc/systemd/system/cloudpulse-agent.service
 cmp -s "$unit" "$target/managed.service" || { echo "Service changed. Review manually."; exit 1; }
+if [[ -f /etc/systemd/system/cloudpulse-docker.timer ]]; then bash current/docker-monitor.sh disable; fi
 systemctl disable --now cloudpulse-agent
 rm -f -- "$unit" /etc/cloudpulse-agent/agent.env current
 rm -rf -- "$target"

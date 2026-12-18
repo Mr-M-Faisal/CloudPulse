@@ -90,14 +90,14 @@ export default function MonitoringDashboard({ serverId, children }) {
         </div>
         <div className="flex min-w-0 flex-wrap items-center gap-3">
           {children}
-          <LiveStatus status={status} />
+          {latest ? <LiveStatus status={status} /> : <span className="text-sm text-muted">Waiting for readings</span>}
         </div>
       </div>
       <OverviewCards reading={latest} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
           <h3 className="text-lg font-semibold">Metric history</h3>
-          {data && <span className="text-sm text-muted">{data.bucketMinutes}-minute intervals</span>}
+          {data && <span className="text-sm text-muted">{data.bucketMinutes}-minute intervals{data.markers?.length ? " · Gold lines mark deployments" : ""}</span>}
         </div>
         <div className="flex flex-wrap gap-2">
           <div role="group" aria-label="History range" className="inline-flex flex-wrap gap-1 rounded-lg border border-line bg-canvas p-1">
@@ -119,7 +119,7 @@ export default function MonitoringDashboard({ serverId, children }) {
       {data ? (
         <div className="grid min-w-0 gap-4 lg:grid-cols-2">
           {chartDefinitions.map(({ title, ...chart }) => (
-            <MetricChart key={title} title={title} data={chartSeries} range={range} {...chart} />
+            <MetricChart markers={data?.markers} key={title} title={title} data={chartSeries} range={range} {...chart} />
           ))}
         </div>
       ) : !error && <p role="status" className="panel p-5 text-muted">Loading metric history…</p>}

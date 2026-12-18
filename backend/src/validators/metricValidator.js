@@ -9,6 +9,7 @@ export const metricSchema = z.strictObject({
   timestamp,
   cpuUsage: percentage,
   memoryUsage: percentage,
+  diskTotal: counter.optional(), diskFree: counter.optional(),
   diskUsage: percentage,
   networkBytesSent: counter,
   networkBytesReceived: counter,
@@ -16,6 +17,8 @@ export const metricSchema = z.strictObject({
   agentVersion: z.string().regex(/^\d+\.\d+\.\d+$/).max(30).optional(),
   hostname: z.string().trim().min(1).max(253).optional(),
   os: z.string().trim().min(1).max(200).optional(),
+}).refine(({diskTotal,diskFree}) => diskFree == null || (diskTotal > 0 && diskFree <= diskTotal), {
+  message: "Free space requires a valid total disk capacity.",
 });
 
 export const metricHistorySchema = z.object({

@@ -7,6 +7,7 @@ const metricSchema = new mongoose.Schema({
   expiresAt: { type: Date, required: true },
   cpuUsage: { type: Number, required: true, min: 0, max: 100 },
   memoryUsage: { type: Number, required: true, min: 0, max: 100 },
+  diskTotal: Number, diskFree: Number,
   diskUsage: { type: Number, required: true, min: 0, max: 100 },
   networkBytesSent: { type: Number, required: true, min: 0 },
   networkBytesReceived: { type: Number, required: true, min: 0 },

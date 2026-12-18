@@ -56,5 +56,6 @@ export async function removeServer(userId, id) {
     throw new HttpError(404, "Server not found.");
   }
 
+  await mongoose.models.ContainerWatch?.deleteMany({ serverId:id, owner:userId });
   await Promise.all([AlertRule.deleteMany({ serverId: id, owner: userId }), closeServerIncidents(id)]);
 }
