@@ -34,9 +34,9 @@ class MetricClient:
         self._config = config
         self._opener = build_opener(_NoRedirect())
 
-    def send(self, payload: dict, wait: Callable[[float], bool | None] = time.sleep) -> None:
+    def send(self, payload: dict, wait: Callable[[float], bool | None] = time.sleep, *, endpoint="metrics") -> None:
         request = Request(
-            f"{self._config.api_url}/metrics",
+            f"{self._config.api_url}/{endpoint}",
             data=json.dumps(payload, allow_nan=False).encode("utf-8"),
             headers={
                 "Authorization": f"Bearer {self._config.agent_token}",

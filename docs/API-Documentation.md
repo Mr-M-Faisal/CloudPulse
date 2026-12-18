@@ -1,5 +1,37 @@
 # CloudPulse API
 
+## Advanced monitoring routes
+
+Use the same /api/v1 prefix. Unless marked otherwise, these routes require the existing signed session cookie, enforce ownership and allow 90 requests per minute per user per route group. State-changing browser calls require the configured frontend origin. Ordinary JSON is limited to 16 KiB. Errors use a message field. Use the current session and avoid logging request bodies.
+
+| Method and route | Purpose |
+| --- | --- |
+| POST /docker/samples | Active agent Bearer credential, matching serverId, state, optional collected epoch seconds and items. 128 KiB, 100 containers, four calls per minute per server. Returns 201 or 200 for older or repeated snapshots |
+| GET /docker/:server | Latest inventory and watch rules |
+| GET /docker/:server/history/:container | Full 64-character hex ID and range of 1h, 6h, 24h or 7d |
+| PUT /docker/:server/rules | Upsert by name, with cpu, memory, restarts, cooldown and emailEnabled |
+| DELETE /docker/:server/rules/:id | Disable a watch |
+| GET /costs and GET /costs/:id | Account summaries, principal and budgets, or selected cached account |
+| POST /costs | Prepare trust using account, role, region and inventory. Returns 201 and a connection-specific external ID |
+| POST /costs/:id/enable | Requires acceptCharges true. Confirms account identity and starts recurring sync |
+| POST /costs/:id/sync | Explicit refresh with six-hour cooldown |
+| POST /costs/:id/budgets | Monthly name, currency, amount, warning, critical and emailEnabled |
+| DELETE /costs/budgets/:id or DELETE /costs/:id | Remove budget or disconnect AWS after unlinking delivery projects |
+| POST /deployments/discover | Provider and token with optional team, or provider and AWS connection account ID. Include remote for GitHub workflow discovery |
+| POST /deployments | Verified project remote, provider credentials, branch, workflow, environment, servers, monitors, policy and optional GitHub hook secret |
+| GET /deployments | Up to 200 runs with optional project and exclusive ISO UTC before cursor |
+| PUT /deployments/:id | Replace environment, servers, monitors and policy (failures, minutes, rate, degradation, emailEnabled) |
+| PUT /deployments/:id/credentials | Verify replacement token for the same project and optional new GitHub hook secret |
+| POST /deployments/:id/sync and DELETE /deployments/:id | Refresh or disconnect and remove run history |
+| GET /deployments/runs/:id | Owned run with minutes from 5 to 60, default 15 |
+| POST /webhooks/github/:id | Project-specific raw signed GitHub payload only. HMAC-SHA256, 256 KiB, 60 requests per minute per IP. See [headers and setup](GitHub-Integration.md) |
+| GET /infrastructure-health | page from 1 to 10000, five hosts per page. window in minutes, 15, 60, 1440 or 10080 |
+| POST /infrastructure-health/acknowledge | Owner-scoped key, up to 320 characters, expires after seven days |
+
+Existing POST /metrics accepts optional diskTotal and diskFree byte counts. Chart responses can include successful deployment markers. GET /health remains the separate public readiness endpoint.
+
+## Core endpoints
+
 Local base URL is `http://localhost:5000/api/v1`. From the browser, use the frontend's same-origin `/api/v1` path. Send JSON bodies with `Content-Type: application/json`.
 
 | Method | Path | Request | Success |

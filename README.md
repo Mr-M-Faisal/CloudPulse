@@ -4,6 +4,19 @@ CloudPulse monitors Linux servers, public websites, and APIs. Its dashboard show
 
 [Quick start](#quick-start) · [First monitor](#your-first-monitor) · [API reference](docs/API-Documentation.md) · [AWS deployment](docs/AWS-Deployment.md) · [Troubleshooting](#troubleshooting)
 
+## Advanced monitoring candidate
+
+The current checkout adds four dashboards to the existing workspace. The deployed feature set depends on the revision running on Render and Vercel. [Release status and limits](docs/Advanced-Features-Report.md) · [Staging and rollback](docs/Advanced-Features-Deployment.md) · [Test evidence](docs/Advanced-Features-Testing.md)
+
+| Dashboard | What it answers | What you need |
+| --- | --- | --- |
+| [Infrastructure Health](docs/Infrastructure-Health.md) | Which hosts need attention, and why? | Recent host telemetry. Experimental disk projections require several days of capacity readings |
+| [Docker](docs/Docker-Monitoring.md) | Which container is consuming resources, restarting or missing? | [Agent 1.1.0](docs/Agent-Upgrade-Guide.md) and a local administrator's opt-in |
+| [Cloud Costs](docs/AWS-Cost-Monitoring.md) | What did AWS report, and how much of a monthly budget has been used? | [Restricted IAM role](docs/AWS-IAM-Integration.md) and approval for potentially billable reads |
+| [Deployments](docs/CICD-Monitoring.md) | Did delivery succeed, and what changed around completion? | Authorized [GitHub](docs/GitHub-Integration.md), [Vercel, Render or AWS](docs/Deployment-Provider-Integration.md) access |
+
+Existing agents can keep reporting. After the first authenticated reading, use **Manage Agent** on the server page for installation details, troubleshooting or replacement. External adapters still need live verification. Future improvements include hosted GitHub App authorization and deeper provider history.
+
 ## What can I monitor?
 
 | Question | Where to start | What you get |
@@ -170,9 +183,12 @@ The dashboard connects directly to the API host for Socket.IO. Set `NEXT_PUBLIC_
 
 ## Run integration tests
 
+On Windows, run `./scripts/Use-TestCache.ps1` from the repository root in each new PowerShell test session before installing test dependencies or launching test tools. It stores temporary files, npm and pip caches, browser downloads, and MongoDB test binary downloads in the checkout's `.local-cache` directory.
+
 With a local MongoDB server running, use the following PowerShell commands from the repository root. The tests create and remove uniquely named databases and verify authentication, ingestion, chart history, Socket.IO access, reliability jobs, and email delivery to a local SMTP fixture.
 
 ```powershell
+./scripts/Use-TestCache.ps1
 Set-Location backend
 $env:TEST_MONGODB_URI = 'mongodb://127.0.0.1:27017'
 npm.cmd test

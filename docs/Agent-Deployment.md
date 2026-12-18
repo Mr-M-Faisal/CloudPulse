@@ -7,7 +7,7 @@ This repository contains an unpublished candidate. The delivery mechanism is Ren
 1. From the root run `python agent/package_release.py --check`. For a new version, bump agent/VERSION, update Linux wheel hashes and requirements if needed, run `python agent/package_release.py --build` then check again. Review the exact archive allowlist, manifest and installer. Include the generated ZIP and manifest with the reviewed change. Never reuse an already published version for different bytes.
 2. Run backend, frontend, container and agent CI. Agent CI reconstructs the ZIP from normalized text and checks both SHA-256 pins. After approval and merge, run **Actions → Verify agent release candidate → Run workflow → main**. It uses disposable GitHub Ubuntu runners, loopback TLS, isolated MongoDB and real systemd. It has read-only permissions and publishes nothing. Validate Debian 12, Amazon Linux 2023 and ARM separately on disposable machines. Check real reboot, interrupted repair and uninstall before advertising support.
 3. Promote the same reviewed commit on Render and Vercel after testing. Release deployment is intentional through this commit. There is no signing key to provision. Authenticity relies on the trusted reviewed backend deployment and authenticated dashboard over TLS. The command pins both digests from that deployment. A compromised dashboard or release administrator could replace those pins. This is not independent offline signing.
-4. Only the currently bundled version is served. Existing running agents do not auto-upgrade. Regenerate outstanding commands after a release change.
+4. New commands use 1.1.0. The original pinned 1.0.0 downloads remain available for older commands. See the [upgrade guide](Agent-Upgrade-Guide.md). Existing running agents do not auto-upgrade. Regenerate outstanding commands after a release change.
 
 ## Render backend
 
@@ -30,7 +30,7 @@ Check https://cloudpulse-ewey.onrender.com/api/v1/health for a connected databas
 
 ```sh
 set -eu
-base=https://cloudpulse-ewey.onrender.com/agent/releases/1.0.0
+base=https://cloudpulse-ewey.onrender.com/agent/releases/1.1.0
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 for name in install.sh agent.zip; do

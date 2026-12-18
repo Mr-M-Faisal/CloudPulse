@@ -27,6 +27,7 @@ async function listen(t) {
 test("release is verified and only the pinned files are served", async t => {
   const base = await listen(t);
   assert.ok(release);
+  for(const name of ["install.sh","agent.zip"]) assert.equal((await fetch(base+"/agent/releases/1.0.0/"+name)).status,200);
   const path = base + "/agent/releases/" + release.version;
   for (const [name, bytes] of [["install.sh", release.script], ["agent.zip", release.archive]]) {
     assert.deepEqual(Buffer.from(await (await fetch(path + "/" + name)).arrayBuffer()), bytes);
@@ -121,6 +122,22 @@ test("owner isolation, one-time exchange, staged rotation, cancellation and revo
   assert.equal((await status()).status, "online");
   assert.equal((await status()).hostname, "node01");
   assert.equal((await call(issue, {}, owner)).status, 409);
+  const container = {id:"a".repeat(64),name:"web",image:"app:1",state:"running",systemTotal:1e17};
+  const docker="/docker/"+serverId;
+  const report=(items,offset)=>call("/docker/samples",{serverId,state:"ok",items,collected:Math.floor(Date.now()/1000)+offset},null,working);
+  assert.equal((await call("/docker/samples",{serverId,state:"ok",items:[]},null,"bad")).status,401);
+  assert.equal((await report([{...container,memory:-1}],-130)).status,400);
+  assert.equal((await report([container],-120)).status,201);
+  assert.equal((await report([container],-121)).status,200);
+  assert.equal((await call(docker,undefined,stranger)).status,404);
+  assert.equal((await call(docker+"/rules",{name:"web",cpu:90,memory:90,restarts:3,cooldown:5,emailEnabled:false},owner,null,"PUT")).status,204);
+  assert.equal((await report([],-60)).status,201);
+  assert.equal(await mongoose.models.Incident.countDocuments({sourceType:"docker",status:"open"}),1);
+  assert.equal((await report([container],0)).status,201);
+  assert.equal(await mongoose.models.Incident.countDocuments({sourceType:"docker",status:"resolved"}),1);
+  const history=await call(docker+"/history/"+container.id,undefined,owner);
+  assert.equal(history.status,200);
+  assert.equal((await history.json()).length,2);
   const cancelled = await generate(true);
   await call(issue, undefined, owner, null, "DELETE");
   assert.equal((await enroll(cancelled)).status, 401);

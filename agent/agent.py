@@ -1,4 +1,6 @@
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+from collectors.docker import snapshot
 import logging
 import os
 import signal
@@ -8,7 +10,7 @@ from pathlib import Path
 from threading import Event
 
 from collectors.cpu import cpu_usage
-from collectors.disk import disk_usage
+import psutil
 from collectors.memory import memory_usage
 from collectors.network import network_usage
 from collectors.system import system_info
@@ -23,12 +25,13 @@ logger = logging.getLogger("cloudpulse-agent")
 
 def collect(config: AgentConfig) -> dict:
     cpu = cpu_usage()
+    disk = psutil.disk_usage(config.disk_path)
     sent, received = network_usage()
     return {
         "serverId": config.server_id,
         "cpuUsage": cpu,
         "memoryUsage": memory_usage(),
-        "diskUsage": disk_usage(config.disk_path),
+        "diskUsage": disk.percent, "diskTotal": disk.total, "diskFree": disk.free,
         "networkBytesSent": sent,
         "networkBytesReceived": received,
         **system_info(),
@@ -39,6 +42,23 @@ def collect(config: AgentConfig) -> dict:
 
 def run(config: AgentConfig, stop: Event, *, once: bool = False) -> int:
     client = MetricClient(config)
+    pool = ThreadPoolExecutor(max_workers=1) if not once else None
+    pending = None
+    next_docker = 0
+
+    last_state = None
+
+    def report_docker():
+        nonlocal last_state
+        try:
+            data = snapshot()
+            if data["state"] == last_state == "disabled":
+                return
+            MetricClient(config).send({"serverId": config.server_id, **data}, wait=stop.wait, endpoint="docker/samples")
+            last_state = data["state"]
+        except (DeliveryError, DeliveryInterrupted, ValueError, OSError):
+            pass
+
     while not stop.is_set():
         started = time.monotonic()
         try:
@@ -68,6 +88,9 @@ def run(config: AgentConfig, stop: Event, *, once: bool = False) -> int:
                 logger.info("Metric delivered.")
                 return 0
 
+        if pool and started >= next_docker and (pending is None or pending.done()):
+            pending = pool.submit(report_docker)
+            next_docker = started + 60
         stop.wait(max(0, config.collection_interval - (time.monotonic() - started)))
     return 0
 

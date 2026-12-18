@@ -106,7 +106,7 @@ import sys, zipfile
 expected = set("""agent.py config.py enroll.py linux.lock cloudpulse-agent.service
 collectors/__init__.py collectors/cpu.py collectors/disk.py collectors/memory.py
 collectors/network.py collectors/system.py services/__init__.py services/api_client.py
-uninstall.sh VERSION""".split())
+collectors/docker.py docker-monitor.sh uninstall.sh VERSION""".split())
 with zipfile.ZipFile(sys.argv[1]) as z:
     if len(z.infolist()) != len(expected) or set(z.namelist()) != expected:
         sys.exit("Unexpected archive members")

@@ -68,7 +68,7 @@ async function test() {
     await page.reload();
     await page.getByText(/Installation failed\./).waitFor();
     const key = await issue();
-    await page.getByText("Live", { exact: true }).waitFor();
+    assert.equal(await page.getByText("Live", { exact: true }).count(),0);
     const agent = spawn(process.env.TEST_PYTHON, ["agent/agent.py", "--once"], {
       env: { ...process.env, CLOUDPULSE_API_URL: api, SERVER_ID: serverId, AGENT_TOKEN: key, DISK_PATH: process.cwd() },
       stdio: "ignore",
@@ -89,7 +89,53 @@ async function test() {
     await page.getByText("6 hours").click();
     await page.getByText("5-minute intervals").waitFor();
     console.log("Failure, regeneration, live Python reading, activation, history and dashboard reload passed");
+    const browserErrors=[];
+    page.on("pageerror",e=>browserErrors.push(e.name));
+    assert.equal(await page.getByText("View installation instructions").count(),0);
+    const sample = await fetch(api+"/docker/samples",{method:"POST",headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},
+      body:JSON.stringify({serverId,state:"ok",items:[{name:"browser-test",id:"a".repeat(64),state:"running",image:"test",memory:128}]})});
+    assert.equal(sample.status,201);
+    for (const width of [360,1280]){
+      await page.setViewportSize({width,height:800});
+      for(const [route,expected] of [["docker","browser-test"],["costs","AWS is disabled"],["deployments","Connect a project"],["infrastructure-health","Insufficient data"]]){
+        await page.locator('nav a[href="/'+route+'"]').click();
+        await page.getByText(expected,{exact:false}).first().waitFor();
+        if(route==="docker"){
+          await page.getByText("browser-test",{exact:true}).click();
+          await page.getByText("Watch container",{exact:true}).waitFor();
+        }
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),route);
+        console.log(route,width,"passed");
+      }
+    }
+    for (const name of ["dashboard","servers","monitors","alerts","incidents"]) {
+      await page.locator('nav a[href="/'+name+'"]').click();
+      await page.waitForURL(site+"/"+name);
+      await page.locator("main h1").first().waitFor();
+    }
+    // Exercise provider-only UI without sending credentials or API calls outside loopback.
+    const project={_id:"1".repeat(24),name:"Isolated test",provider:"github",servers:[],monitors:[],policy:{failures:1}};
+    const runs=Array.from({length:13},(_,index)=>({_id:String(index+1).padStart(24,"0"),project:project._id,
+      kind:"build",status:index?"successful":"failed",start:new Date().toISOString(),branch:"main"}));
+    await page.route("**/api/v1/deployments**", route=>route.fulfill({json:route.request().url().includes("/runs/")
+      ?{project,run:runs[0],rows:[]}:{projects:[project],runs,ready:true}}));
+    await page.goto(site+"/deployments");
+    await page.getByText("Connect a project").click();
+    await page.locator("input[name=token]").first().waitFor();
+    await page.getByRole("button",{name:"Next",exact:true}).click();
+    await page.getByText("2 / 2").waitFor();
+    await page.getByLabel("status",{exact:false}).first().selectOption("failed");
+    await page.getByText("View →").first().click();
+    await page.getByText(/Correlation only/).waitFor();
+    await page.route("**/api/v1/costs", route=>route.fulfill({json:{principal:"arn:aws:iam::111111111111:role/test",accounts:[],budgets:[]}}));
+    await page.goto(site+"/costs");
+    await page.locator("input[name=account]").fill("123");
+    assert.equal(await page.locator("input[name=account]").evaluate(el=>el.checkValidity()),false);
+    console.log("Existing navigation, isolated project pagination, filters, run details and AWS form validation passed");
+    assert.deepEqual(browserErrors,[]);
+    await page.goto(site+"/servers/"+serverId);
     page.once("dialog", dialog => dialog.accept());
+    await page.getByText("Manage Agent").click();
     await page.getByText("Revoke agent access").click();
     await page.getByText("revoked", { exact: true }).waitFor();
     console.log("Revocation passed");

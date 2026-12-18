@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis,
+  ReferenceLine, Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
 import { useId } from "react";
 import { formatChartTick, formatMetricTime } from "@/utils/metricFormat";
@@ -12,7 +12,7 @@ const tooltipStyle = {
   borderRadius: "0.55rem",
 };
 
-export default function MetricChart({ title, data, range, series, formatValue, percentage, wide, emptyMessage }) {
+export default function MetricChart({ markers=[], title, data, range, series, formatValue, percentage, wide, emptyMessage }) {
   const gradient = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const readings = series.map(({ key }) => data.filter((point) => point[key] != null).length);
   const hasData = readings.some(Boolean);
@@ -56,6 +56,7 @@ export default function MetricChart({ title, data, range, series, formatValue, p
                 width={percentage ? 45 : 80} tickFormatter={formatValue}
                 tick={{ fill: "var(--color-muted)", fontSize: 11 }} axisLine={false} tickLine={false}
               />
+              {markers.map(m=><ReferenceLine key={m._id} x={Date.parse(m.end)} stroke="#e8b45b" strokeDasharray="4 3" />)}
               <Tooltip
                 labelFormatter={formatMetricTime} formatter={formatValue} contentStyle={tooltipStyle}
                 labelStyle={{ color: "var(--color-ink)" }} cursor={{ stroke: "#8894b4", strokeDasharray: "3 3" }}

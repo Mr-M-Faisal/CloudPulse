@@ -4,7 +4,7 @@ import { notificationSchema } from "./Notification.js";
 const incidentSchema = new mongoose.Schema({
   owner: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
   serverId: { type: mongoose.Schema.Types.ObjectId, ref: "Server" },
-  sourceType: { type: String, enum: ["monitor", "threshold", "offline"], required: true },
+  sourceType: { type: String, enum: ["monitor", "threshold", "offline", "docker", "budget", "pipeline"], required: true },
   sourceId: { type: mongoose.Schema.Types.ObjectId, required: true },
   title: { type: String, required: true },
   detail: { type: String, required: true },

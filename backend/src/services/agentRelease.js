@@ -3,9 +3,9 @@ import { readFileSync } from "node:fs";
 import { HttpError } from "../middleware/errorMiddleware.js";
 
 // Trust the reviewed manifest deployed with the API, never a checksum from the download host.
-export function loadRelease() {
+export function loadRelease(directory = "") {
   try {
-    const read = name => readFileSync(new URL("../release/" + name, import.meta.url));
+    const read = name => readFileSync(new URL("../release/" + directory + name, import.meta.url));
     const { version, scriptHash, packageHash } = JSON.parse(read("manifest.json"));
     const script = read("install.sh");
     const archive = read("agent.zip");
@@ -18,6 +18,7 @@ export function loadRelease() {
 }
 
 export const release = loadRelease();
+export const previousRelease = loadRelease("1.0.0/");
 
 export async function checkPublished(api) {
   if (!api || !release) throw new HttpError(503, "Agent installation is not configured.");

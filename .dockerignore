@@ -82,6 +82,7 @@
 **/build
 **/.turbo
 **/.cache
+/.local-cache
 **/.npm
 **/.pnpm-store
 **/.eslintcache

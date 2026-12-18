@@ -46,6 +46,7 @@ export default async function ServerDetailsPage({ params }) {
             </div>
           </dl>
           <div className="mt-7 border-t border-line pt-5">
+            <Link className="action action-secondary mr-3" href={"/docker?server="+server.id}>Docker</Link>
             <RemoveServerButton id={server.id} />
           </div>
         </div>

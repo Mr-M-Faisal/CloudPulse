@@ -1,17 +1,10 @@
+import mongoose from "mongoose";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import { createApp } from "./src/app.js";
 import { connectDatabase, disconnectDatabase } from "./src/config/db.js";
 import { loadEnv } from "./src/config/env.js";
 import { startJobs } from "./src/jobs/startJobs.js";
-import { AlertRule } from "./src/models/AlertRule.js";
-import { HealthCheck } from "./src/models/HealthCheck.js";
-import { Incident } from "./src/models/Incident.js";
-import { Metric } from "./src/models/Metric.js";
-import { Monitor } from "./src/models/Monitor.js";
-import { Enrollment } from "./src/models/Enrollment.js";
-import { Server } from "./src/models/Server.js";
-import { User } from "./src/models/User.js";
 import { createCloudWatchService } from "./src/services/awsService.js";
 import { emitMetric, emitServerStatus } from "./src/sockets/metricSocket.js";
 import { createSocketServer } from "./src/sockets/socketServer.js";
@@ -36,7 +29,7 @@ async function start() {
 
   try {
     await connectDatabase(env.MONGODB_URI);
-    await Promise.all([User, Enrollment, Server, Metric, Monitor, HealthCheck, AlertRule, Incident].map((model) => model.init()));
+    await Promise.all(Object.values(mongoose.models).map((model) => model.init()));
   } catch (error) {
     await disconnectDatabase();
     throw new Error(`MongoDB initialization failed (${error.name}). Check MONGODB_URI and database availability.`);

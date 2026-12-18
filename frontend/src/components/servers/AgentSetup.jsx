@@ -25,6 +25,7 @@ export default function AgentSetup({ server }) {
   const stream = useDashboardSocket();
   const count = stream?.readingsByServer[server.id]?.count;
   const path = "/servers/" + server.id;
+  const [manage, toggle] = useState(false);
   const [state, setState] = useState(server.setupState);
   const [expires, setExpires] = useState(server.setupExpiresAt);
   const [result, setResult] = useState(null);
@@ -91,6 +92,7 @@ export default function AgentSetup({ server }) {
         if (current.setupState !== "waiting" || current.setupExpiresAt !== expires) setResult(null);
         if (current.status === "online" && !["waiting", "enrolled", "failed", "expired"].includes(current.setupState)
             && (!server.lastSeenAt || current.installedAt !== server.installedAt)) {
+          toggle(false);
           setSuccess(true);
           document.getElementById("telemetry-heading")?.scrollIntoView({ block: "center" });
           router.refresh();
@@ -133,12 +135,18 @@ export default function AgentSetup({ server }) {
     : state === "failed" ? "Installation failed. Review the terminal and generate a new command."
     : "Waiting for installation";
 
+  if ((active || success) && !pending && !manage) return <div className="flex items-center gap-3">
+    <button className="action action-secondary" onClick={()=>toggle(true)}>Manage Agent</button>
+    {success && <p role="status" className="text-brand">Connected successfully</p>}
+  </div>;
   return (
     <section className="panel grid min-w-0 gap-4 p-5 sm:p-7">
+      {manage && !pending && <button className="justify-self-start text-brand" onClick={()=>toggle(false)}>Close management</button>}
+      {server.status==="revoked"&&<p>Agent access revoked. Generate a replacement to reconnect.</p>}
       <h2 className="text-xl font-semibold">Agent information</h2>
       {active && !pending && <details className="text-sm text-muted">
         <summary className="cursor-pointer text-brand">View installation instructions</summary>
-        <p>To move or repair this agent, generate a replacement command and run it on the intended Linux host. A successful first reading replaces the old key.</p>
+        <p>To upgrade, move or repair this agent, generate a replacement command and run it on the intended Linux host. A successful first reading replaces the old key.</p>
       </details>}
       <p className="text-sm text-muted wrap-anywhere">
         {[server.provider, server.detectedHostname || server.hostname, server.os,

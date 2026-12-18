@@ -1,6 +1,6 @@
 import AcknowledgeButton from "./AcknowledgeButton";
 
-const label = { offline: "Agent offline", threshold: "Threshold", monitor: "Endpoint check" };
+const label = { docker: "Container", budget: "Budget", pipeline: "Pipeline", offline: "Agent offline", threshold: "Threshold", monitor: "Endpoint check" };
 const date = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
 
 function IncidentTime({ value }) {

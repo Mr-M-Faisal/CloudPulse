@@ -430,6 +430,7 @@ body {
     z-index: 20;
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-auto-rows: 3rem;
     gap: 2px;
     padding: 5px 4px calc(5px + env(safe-area-inset-bottom));
     border-top: 1px solid #2a404a;
@@ -442,8 +443,8 @@ body {
     font-size: clamp(.625rem, 2.8vw, .8rem);
   }
   .workspace-shell .workspace-nav a[data-active="true"] { box-shadow: inset 0 2px #85f1cf; }
-  .workspace-shell #workspace-content { padding-bottom: calc(6rem + env(safe-area-inset-bottom)); }
-  html:has(.workspace-shell) { scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
+  .workspace-shell #workspace-content { padding-bottom: calc(8rem + env(safe-area-inset-bottom)); }
+  html:has(.workspace-shell) { scroll-padding-bottom: calc(7rem + env(safe-area-inset-bottom)); }
 }
 
 @media (max-width: 370px) {

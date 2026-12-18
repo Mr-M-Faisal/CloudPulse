@@ -6,7 +6,7 @@ import { validateBody } from "../middleware/validationMiddleware.js";
 import { Enrollment } from "../models/Enrollment.js";
 import { Server } from "../models/Server.js";
 import { getServer, ownerQuery } from "../services/serverService.js";
-import { checkPublished, installation, release } from "../services/agentRelease.js";
+import { checkPublished, installation, release, previousRelease } from "../services/agentRelease.js";
 import { generateAgentToken, hashAgentToken } from "../utils/generateAgentToken.js";
 
 const options = {
@@ -107,6 +107,10 @@ export function agentRoutes() {
 
 export function releaseRoutes() {
   const router = Router();
+  if (previousRelease?.version === "1.0.0") {
+    router.get("/agent/releases/1.0.0/install.sh", (_, res) => res.type("text/plain").send(previousRelease.script));
+    router.get("/agent/releases/1.0.0/agent.zip", (_, res) => res.type("application/zip").send(previousRelease.archive));
+  }
   if (release) {
     const root = "/agent/releases/" + release.version;
     router.get(["/install.sh", root + "/install.sh"], (_, res) => res.type("text/plain").send(release.script));

@@ -34,5 +34,6 @@ jobs:
       - run: |
           bash -n install.sh
           bash -n uninstall.sh
+          bash -n docker-monitor.sh
           bash -n ../backend/src/release/install.sh
           python package_release.py --check
