@@ -1,0 +1,102 @@
+name: Operations regression
+on:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 4 * * 1"
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      mongo:
+        image: mongo:8.0
+        ports: ["28457:27017"]
+        options: >-
+          --health-cmd "mongosh --quiet --eval \"db.adminCommand('ping').ok\""
+          --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      TEST_MONGODB_URI: mongodb://127.0.0.1:28457
+      FRONTEND_URL: http://127.0.0.1:18303
+      PUBLIC_API_URL: https://localhost:18503/api/v1
+      NEXT_PUBLIC_API_URL: http://127.0.0.1:18503/api/v1
+      CLOUDPULSE_API_URL: http://127.0.0.1:18503/api/v1
+      NEXT_PUBLIC_SOCKET_URL: http://127.0.0.1:18503
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: "24"
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.12"
+      - name: Scan tracked files without printing secret values
+        run: python scripts/check-tracked.py
+      - name: Install isolated test dependencies
+        run: |
+          npm ci --prefix backend
+          npm ci --prefix frontend
+          python -m pip install -r agent/requirements.txt
+          npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-audit --no-fund playwright-core@1.65.2
+      - name: Exercise API, database, agent and dashboard contracts
+        run: |
+          npm test --prefix backend
+          (cd agent && python -m unittest discover -s tests && python package_release.py --check)
+          npm run lint --prefix frontend
+          node backend/scripts/local-restore.mjs
+          node --test frontend/tests/workspace.test.mjs
+          node --test scripts/verify-release.test.mjs
+          npm run build --prefix frontend
+      - name: Check agent candidate in a disposable copy
+        run: |
+          mkdir -p .local-cache/test
+          cp -R agent .local-cache/test/
+          git apply --directory=.local-cache/test agent/candidates/1.1.1.patch
+          python agent/candidates/check_recovery.py .local-cache/test/agent
+      - name: Exercise local browser, Python ingestion and recovery
+        run: |
+          export PLAYWRIGHT_CORE="$RUNNER_TEMP/browser/node_modules/playwright-core"
+          export CHROME_PATH="$(command -v google-chrome)"
+          export TEST_PYTHON="$(command -v python)"
+          export JWT_SECRET="$(openssl rand -hex 48)"
+          export MONGODB_URI="$TEST_MONGODB_URI/ui_$(openssl rand -hex 12)"
+          PORT=18503 NODE_ENV=development node backend/server.js &
+          backend=$!
+          node frontend/node_modules/next/dist/bin/next start frontend -H 127.0.0.1 -p 18303 &
+          web=$!
+          trap 'kill "$web" "$backend" 2>/dev/null || true' EXIT
+          curl --retry 15 --retry-delay 1 --retry-connrefused -fsS "$NEXT_PUBLIC_API_URL/health"
+          curl --retry 15 --retry-delay 1 --retry-connrefused -fsS "$FRONTEND_URL" -o /dev/null
+          node frontend/tests/onboarding.cjs
+          kill -TERM "$backend"
+          wait "$backend"
+          trap 'kill "$web" 2>/dev/null || true' EXIT
+          node frontend/tests/recovery.cjs
+  periodic-agent:
+    if: github.event_name != 'pull_request'
+    uses: ./.github/workflows/agent-ci.yml
+  periodic-container:
+    if: github.event_name != 'pull_request'
+    uses: ./.github/workflows/container-ci.yml
+  verification:
+    needs: [contracts, periodic-agent, periodic-container]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Report verification outcome
+        env:
+          CONTRACTS: ${{ needs.contracts.result }}
+          AGENT: ${{ needs.periodic-agent.result }}
+          CONTAINER: ${{ needs.periodic-container.result }}
+        run: |
+          echo "Contracts $CONTRACTS, periodic agent $AGENT, periodic container $CONTAINER" >> "$GITHUB_STEP_SUMMARY"
+          test "$CONTRACTS" = success
+          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+            test "$AGENT" = success
+            test "$CONTAINER" = success
+          fi

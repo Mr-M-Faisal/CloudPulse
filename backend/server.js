@@ -1,3 +1,5 @@
+import { startDiagnostics } from "./src/operations/runtime.js";
+import { isDatabaseConnected } from "./src/config/db.js";
 import mongoose from "mongoose";
 import { once } from "node:events";
 import { createServer } from "node:http";
@@ -35,8 +37,10 @@ async function start() {
     throw new Error(`MongoDB initialization failed (${error.name}). Check MONGODB_URI and database availability.`);
   }
 
+  app.locals.persistenceReady = isDatabaseConnected;
   const server = createServer(app);
   const io = createSocketServer(server, { frontendUrl: env.FRONTEND_URL, jwtSecret: env.JWT_SECRET });
+  app.locals.io = io;
   try {
     server.listen(env.PORT, env.CLOUDPULSE_BEANSTALK ? "127.0.0.1" : undefined);
     await once(server, "listening");
@@ -45,29 +49,36 @@ async function start() {
     throw error;
   }
 
+  const stopDiagnostics = startDiagnostics(mongoose.connection, io, env);
   const stopJobs = startJobs(env, (updated) => emitServerStatus(io, updated));
   console.log(`CloudPulse API listening on port ${env.PORT}.`);
 
+  let draining = false;
   async function shutdown() {
+    stopDiagnostics();
     await Promise.all([stopJobs(), io.close()]);
     cloudWatch?.close();
     await disconnectDatabase();
   }
 
   function handleShutdown() {
-    process.off("SIGINT", handleShutdown);
-    process.off("SIGTERM", handleShutdown);
+    if (draining) return;
+    draining = app.locals.draining = true;
+    setTimeout(() => {
+      console.error(JSON.stringify({ level: "error", event: "shutdown_timeout" }));
+      process.exit(1);
+    }, 25_000).unref();
     shutdown().catch(() => {
       console.error("CloudPulse API failed to shut down cleanly.");
       process.exitCode = 1;
     });
   }
 
-  process.once("SIGINT", handleShutdown);
-  process.once("SIGTERM", handleShutdown);
+  process.on("SIGINT", handleShutdown);
+  process.on("SIGTERM", handleShutdown);
 }
 
-start().catch((error) => {
-  console.error(error.message);
+start().catch(() => {
+  console.error(JSON.stringify({ level: "error", event: "startup_failed", hint: "Check configuration, database connectivity and port." }));
   process.exitCode = 1;
 });

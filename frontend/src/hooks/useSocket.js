@@ -17,6 +17,7 @@ export function useSocket() {
     let sessionExpired = false;
     let hasConnected = false;
     let retryTimer;
+    let failures = 0;
 
     const socket = createMetricSocket(async (authorize) => {
       try {
@@ -33,29 +34,48 @@ export function useSocket() {
     });
 
     function scheduleReconnect() {
-      clearTimeout(retryTimer);
+      if (failures >= 8 || retryTimer || sessionExpired || abort.signal.aborted || !navigator.onLine) return;
+      const delay = Math.min(30_000, 1000 * 2 ** Math.min(failures++, 5));
       retryTimer = setTimeout(() => {
-        if (!sessionExpired) socket.connect();
-      }, 3000);
+        retryTimer = undefined;
+        if (!sessionExpired && navigator.onLine && !socket.connected) socket.connect();
+      }, delay * (0.8 + Math.random() * 0.2));
     }
 
     socket.on("connect", () => {
       clearTimeout(retryTimer);
+      retryTimer = undefined;
+      failures = 0;
       setStatus("live");
       setConnectionCount((count) => count + 1);
       if (hasConnected) router.refresh();
       hasConnected = true;
     });
-    socket.on("connect_error", () => {
-      if (sessionExpired) return;
+    function reconnect() {
+      if (sessionExpired || socket.connected) return;
       setStatus("reconnecting");
-      if (!socket.active) scheduleReconnect();
-    });
-    socket.on("disconnect", (reason) => {
-      if (sessionExpired) return;
-      setStatus("reconnecting");
-      if (reason === "io server disconnect") scheduleReconnect();
-    });
+      scheduleReconnect();
+    }
+    function resume() {
+      if (document.hidden || sessionExpired) return;
+      if (socket.connected) {
+        setConnectionCount(count => count + 1);
+        router.refresh();
+        return;
+      }
+      if (failures >= 8 || !retryTimer) {
+        failures = 0;
+        reconnect();
+      }
+    }
+    function restorePage(event) {
+      if (event.persisted) resume();
+    }
+    window.addEventListener("pageshow", restorePage);
+    window.addEventListener("online", resume);
+    document.addEventListener("visibilitychange", resume);
+    socket.on("connect_error", reconnect);
+    socket.on("disconnect", reconnect);
     socket.on("metric:updated", (reading) => {
       setReadingsByServer((previous) => {
         const current = previous[reading.serverId];
@@ -82,6 +102,9 @@ export function useSocket() {
 
     socket.connect();
     return () => {
+      window.removeEventListener("pageshow", restorePage);
+      window.removeEventListener("online", resume);
+      document.removeEventListener("visibilitychange", resume);
       abort.abort();
       clearTimeout(retryTimer);
       socket.removeAllListeners();

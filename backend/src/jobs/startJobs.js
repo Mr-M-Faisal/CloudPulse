@@ -1,3 +1,5 @@
+import { track } from "../operations/runtime.js";
+import { isDatabaseConnected } from "../config/db.js";
 import { costJob } from "../routes/costs.js";
 import { deploymentJob } from "../routes/deliveries.js";
 import cron from "node-cron";
@@ -21,13 +23,18 @@ export function startJobs(env, onStatus) {
   if (mailer) definitions.push(["email delivery", "*/10 * * * * *", () => runNotifications(mailer)]);
 
   const active = new Set();
-  const tasks = definitions.map(([name, interval, run]) => cron.schedule(interval, () => {
-    const completion = run().catch((error) => {
-      console.error(`CloudPulse ${name} failed (${error.name}).`);
-    }).finally(() => active.delete(completion));
-    active.add(completion);
-    return completion;
-  }, { name, noOverlap: true }));
+  const tasks = definitions.map(([name, interval, run]) => {
+    let task;
+    const execute = track(name, run, {
+      optional: name.endsWith(" sync"), ready: isDatabaseConnected, next: () => task?.getNextRun(),
+    });
+    task = cron.schedule(interval, () => {
+      const completion = execute().finally(() => active.delete(completion));
+      active.add(completion);
+      return completion;
+    }, { name, noOverlap: true });
+    return task;
+  });
 
   return async () => {
     await Promise.all(tasks.map((task) => task.stop()));

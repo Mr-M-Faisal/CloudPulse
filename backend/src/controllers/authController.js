@@ -1,3 +1,4 @@
+import { readSession } from "../middleware/authMiddleware.js";
 import { getUser, loginUser, registerUser } from "../services/authService.js";
 import { generateSocketTicket, generateToken, sessionCookie, sessionSeconds } from "../utils/generateToken.js";
 
@@ -31,7 +32,15 @@ export function createAuthController({ jwtSecret, secureCookies }) {
       response.json({ ticket: generateSocketTicket(request.session, jwtSecret) });
     },
 
-    logout(_request, response) {
+    logout(request, response) {
+      // Idempotent logout still clears expired cookies.
+      let session;
+      try {
+        session = readSession(request, jwtSecret);
+      } catch {
+        session = null;
+      }
+      if (session) request.app.locals.io?.in("session:" + session.sessionId).disconnectSockets(true);
       response.clearCookie(sessionCookie, cookie).status(204).end();
     },
   };

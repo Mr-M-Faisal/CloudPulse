@@ -1,0 +1,29 @@
+name: Verify deployed CloudPulse
+on:
+  workflow_dispatch:
+    inputs:
+      deployment:
+        description: Render and Vercel deployment identifiers
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  public-readiness:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: "24"
+      - run: node scripts/verify-release.mjs
+      - if: always()
+        env:
+          RELEASE: ${{ inputs.deployment }}
+          STATUS: ${{ job.status }}
+        run: |
+          printf 'Release %s — %s. See docs/automated-operations/12-Disaster-Recovery.md\n' "${RELEASE//[^a-zA-Z0-9._-]/ }" "$STATUS" >> "$GITHUB_STEP_SUMMARY"

@@ -4,8 +4,8 @@ import { metricChartSchema, metricHistorySchema } from "../validators/metricVali
 
 export function acceptMetric(retentionDays, onMetricStored) {
   return async (request, response) => {
-    const { stored, ownerId, reading } = await ingestMetric(request.agent, request.validatedBody, retentionDays);
-    if (stored) onMetricStored?.(ownerId, reading);
+    const { stored, historical, ownerId, reading } = await ingestMetric(request.agent, request.validatedBody, retentionDays);
+    if (stored && !historical) onMetricStored?.(ownerId, reading);
     response.status(stored ? 201 : 200).json({ status: stored ? "stored" : "duplicate" });
   };
 }

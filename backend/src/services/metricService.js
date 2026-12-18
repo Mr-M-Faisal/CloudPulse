@@ -3,7 +3,7 @@ import mongoose from "mongoose";
 import { HttpError } from "../middleware/errorMiddleware.js";
 import { Metric } from "../models/Metric.js";
 import { Server } from "../models/Server.js";
-import { getServer } from "./serverService.js";
+import { ownerQuery } from "./serverService.js";
 
 const dayMilliseconds = 86_400_000;
 const futureSkewMilliseconds = 300_000;
@@ -47,20 +47,51 @@ export async function ingestMetric(agent, { serverId, timestamp, ...readings }, 
   const credential = !stored && agent.pendingTokenHash
     ? { _id: agent._id, $or: [{ pendingTokenHash: agent.pendingTokenHash }, { agentTokenHash: agent.pendingTokenHash }] }
     : agent;
-  const server = await Server.findOneAndUpdate(credential, {
-    $max: { lastSeenAt: result.value.receivedAt },
-    ...(stored && { $set: {
+  // First delivery with a replacement credential must still complete enrollment.
+  // Compare and write atomically. A delayed packet belongs in history only.
+  const current = {
+    ...credential, $or: [{ lastSampleAt: null, lastSeenAt: null }, { lastSampleAt: { $lt: timestamp } }],
+  };
+  const projection = { owner: 1, lastSeenAt: 1, updatedAt: 1 };
+  const promote = agent.pendingTokenHash ? {
+    agentTokenHash: agent.pendingTokenHash, installedAt: new Date(now), setupState: "connected",
+  } : {};
+  const clearPending = agent.pendingTokenHash ? { $unset: { pendingTokenHash: 1, setupId: 1, setupExpiresAt: 1 } } : {};
+  const update = {
+    $max: { lastSeenAt: result.value.receivedAt, lastSampleAt: timestamp },
+    $set: {
       status: "online",
       detectedHostname: readings.hostname,
       os: readings.os,
       ...(readings.agentVersion && { agentVersion: readings.agentVersion }),
-      ...(agent.pendingTokenHash && {
-        agentTokenHash: agent.pendingTokenHash, installedAt: new Date(now),
-        setupState: "connected", agentVersion: readings.agentVersion || "unknown",
-      }),
-    } }),
-    ...(stored && agent.pendingTokenHash && { $unset: { pendingTokenHash: 1, setupId: 1, setupExpiresAt: 1 } }),
-  }, { projection: { owner: 1, lastSeenAt: 1, updatedAt: 1 }, returnDocument: "after" }).lean();
+      ...promote,
+      ...(agent.pendingTokenHash && !readings.agentVersion && { agentVersion: "unknown" }),
+    },
+    ...clearPending,
+  };
+  const options = { projection, returnDocument: "after" };
+  let server = stored ? await Server.findOneAndUpdate(current, update, options).lean()
+    : await Server.findOne(credential, projection).lean();
+  if (!server && stored) {
+    // Only legacy rows with a heartbeat lack a watermark. Use indexed history
+    // once and recheck the credential and watermark at write time.
+    const legacy = { ...credential, lastSampleAt: null, lastSeenAt: { $ne: null } };
+    if (await Server.exists(legacy)) {
+      const latest = await Metric.findOne({ serverId }).sort({ timestamp: -1 }).select("timestamp").lean();
+      if (latest && latest.timestamp > timestamp) {
+        await Server.updateOne(legacy, { $set: { lastSampleAt: latest.timestamp } }, { timestamps: false });
+      } else {
+        server = await Server.findOneAndUpdate(legacy, update, options).lean();
+      }
+    }
+    if (!server) {
+      const historical = { ...credential, lastSampleAt: { $gte: timestamp } };
+      const valid = agent.pendingTokenHash
+        ? await Server.updateOne(historical, { $set: promote, ...clearPending }).then(r => r.matchedCount)
+        : await Server.exists(historical);
+      if (valid) return { stored, historical: true };
+    }
+  }
   if (!server) {
     throw new HttpError(401, "Invalid agent credentials.");
   }
@@ -73,8 +104,12 @@ export async function ingestMetric(agent, { serverId, timestamp, ...readings }, 
   };
 }
 
+async function requireServer(userId, serverId) {
+  if (!await Server.exists(ownerQuery(userId, serverId))) throw new HttpError(404, "Server not found.");
+}
+
 export async function listMetrics(userId, serverId, { from, before, limit }) {
-  await getServer(userId, serverId);
+  await requireServer(userId, serverId);
 
   const filter = { serverId };
   if (from || before) {
@@ -91,13 +126,13 @@ export async function listMetrics(userId, serverId, { from, before, limit }) {
 }
 
 export async function getMetricChart(userId, serverId, range) {
-  await getServer(userId, serverId);
+  await requireServer(userId, serverId);
   const { minutes, bucketMinutes } = chartRanges[range];
   const to = new Date();
   const from = new Date(to.getTime() - minutes * minuteMilliseconds);
   const metricServerId = new mongoose.Types.ObjectId(serverId);
 
-  const [points, latest] = await Promise.all([
+  const [points, latest, projects] = await Promise.all([
     Metric.aggregate([
       { $match: { serverId: metricServerId, timestamp: { $gte: from, $lte: to } } },
       { $sort: { timestamp: 1 } },
@@ -113,11 +148,14 @@ export async function getMetricChart(userId, serverId, range) {
       } },
       { $sort: { _id: 1 } },
       { $project: { _id: 0, timestamp: "$_id", sampleTime: 1, cpuUsage: 1, memoryUsage: 1, diskUsage: 1, networkBytesSent: 1, networkBytesReceived: 1, uptimeSeconds: 1 } },
-    ]),
+    ]).option({ maxTimeMS: 8000 }),
     Metric.findOne({ serverId: metricServerId }).select("-_id -expiresAt").sort({ timestamp: -1 }).lean(),
+    Project.find({ owner: userId, servers: serverId }).distinct("_id"),
   ]);
 
-  const projects=await Project.find({owner:userId,servers:serverId}).distinct("_id");
-  const markers=await Run.find({owner:userId,project:{$in:projects},kind:"deployment",status:"successful",end:{$gte:from,$lte:to}}).sort({end:-1}).limit(30).select("end");
+  const markers = projects.length ? await Run.find({
+    owner: userId, project: { $in: projects }, kind: "deployment",
+    status: "successful", end: { $gte: from, $lte: to },
+  }).sort({ end: -1 }).limit(30).select("end").lean() : [];
   return { from, to, bucketMinutes, points, latest, markers };
 }

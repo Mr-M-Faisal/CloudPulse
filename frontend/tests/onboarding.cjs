@@ -109,6 +109,19 @@ async function test() {
         console.log(route,width,"passed");
       }
     }
+    await page.route("**/api/v1/infrastructure-health", route => route.abort(), { times: 1 });
+    await page.goto(site + "/dashboard");
+    await page.getByRole("button", { name: "Customize", exact: true }).click();
+    await page.getByRole("checkbox", { name: "Health and recommendations" }).check();
+    await page.keyboard.press("Escape");
+    const retryHealth = page.getByRole("button", { name: "Retry health review" });
+    await retryHealth.waitFor();
+    assert.ok(await page.getByRole("button", { name: "Customize", exact: true }).isVisible());
+    const refreshed = page.waitForResponse(r => r.url().endsWith("/api/v1/infrastructure-health") && r.ok());
+    await retryHealth.click();
+    await refreshed;
+    await retryHealth.waitFor({ state: "hidden" });
+    console.log("Isolated health widget failure and retry passed");
     for (const name of ["dashboard","servers","monitors","alerts","incidents"]) {
       await page.locator('aside nav a[href="/'+name+'"]').click();
       await page.waitForURL(site+"/"+name);

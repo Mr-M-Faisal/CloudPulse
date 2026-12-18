@@ -305,7 +305,21 @@ fs.mkdirSync(out, { recursive: true });
     const [file] = await Promise.all([page.waitForEvent("download"), click("Export CPU utilization CSV")]);
     const csv = fs.readFileSync(await file.path(), "utf8");
     assert.ok(csv.includes("cpuUsage") && csv.includes("Time UTC") && !csv.includes("token"));
-    console.log("Layout, theme, notifications, expansion, range, focus and CSV passed");
+    const exported = csv.trim().split(/\r?\n/).slice(1).map(line => line.slice(1,-1).split('","'));
+    const raw = await db.collection("metrics").find({ serverId }).toArray();
+    let verified = 0;
+    for (const [iso, usage] of exported) {
+      const time = Date.parse(iso);
+      const group = raw.filter(row => +row.timestamp >= time && +row.timestamp < time + 300000);
+      if (!group.length) assert.equal(usage, "");
+      else {
+        const expected = group.reduce((total, row) => total + row.cpuUsage, 0) / group.length;
+        assert.ok(usage !== "" && Math.abs(Number(usage) - expected) < 0.00001);
+        verified++;
+      }
+    }
+    assert.ok(verified >= 15);
+    console.log("Layout, theme, notifications, expansion, range, focus and CSV passed", verified);
     await page.keyboard.press("Control+k");
     await page.getByRole("combobox", { name: "Search resources" }).fill("gateway api");
     await page
@@ -323,6 +337,11 @@ fs.mkdirSync(out, { recursive: true });
     await click("Cancel");
     await go(paths.servers);
     await click("Grid");
+    await page.getByLabel("Sort servers").selectOption("Name");
+    assert.match(await page.locator(".cp-hosts li").first().innerText(), /Archive node/);
+    await click(/^Pending \(/);
+    assert.equal(await page.locator(".cp-hosts li").count(), 1);
+    await click(/^All \(/);
     await page.getByRole("searchbox").fill("Archive");
     assert.equal(await page.locator(".cp-hosts li").count(), 1);
     await go(paths.docker);

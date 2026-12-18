@@ -11,6 +11,7 @@ import {
   ListPipelineExecutionsCommand,
 } from "@aws-sdk/client-codepipeline";
 import { assume } from "./costs.js";
+import { retryAfter } from "../operations/policy.js";
 import { HttpError } from "../middleware/errorMiddleware.js";
 
 export const providers = ["github", "vercel", "render", "codebuild", "codepipeline"];
@@ -153,13 +154,19 @@ async function request(provider, path, token) {
     redirect: "error",
     signal: AbortSignal.timeout(12000),
   });
-  if (!response.ok)
-    throw new HttpError(
+  if (!response.ok) {
+    await response.body?.cancel?.();
+    const error = new HttpError(
       502,
       [403, 429].includes(response.status)
         ? "Provider denied access or limited requests. Check scopes and retry later."
         : "Provider unavailable. Check access and token expiry.",
     );
+    error.providerStatus = response.status;
+    error.retryMs = retryAfter(response.headers?.get?.("retry-after"));
+    error.rateLimited = response.status === 403 && (error.retryMs > 0 || response.headers?.get?.("x-ratelimit-remaining") === "0");
+    throw error;
+  }
   let length = 0;
   const chunks = [];
   for await (const chunk of response.body) {

@@ -38,10 +38,32 @@ export function closeServerIncidents(serverId) {
   });
 }
 
+export async function retryNotification(owner, id, event) {
+  if (!mongoose.isObjectIdOrHexString(id) || !["opened", "resolved"].includes(event)) {
+    throw new HttpError(400, "Invalid incident or event.");
+  }
+  const path = "notifications." + event;
+  const now = new Date();
+  const result = await Incident.updateOne({
+    _id: id, owner, emailEnabled: true, status: event === "opened" ? "open" : "resolved",
+    [path + ".status"]: "failed", [path + ".retriedAt"]: null,
+    [path + ".reason"]: { $ne: "UNKNOWN_ACCEPTANCE" },
+  }, {
+    $set: { [path + ".status"]: "queued", [path + ".nextAttemptAt"]: now,
+      [path + ".retriedAt"]: now },
+  });
+  if (!result.modifiedCount) throw new HttpError(404, "No eligible notification found.");
+}
+
 function publicIncident(incident) {
   const { _id, sourceType, sourceId, serverId, title, detail, status, openedAt, resolvedAt, resolution, acknowledgedAt, notifications } = incident;
   return {
     id: _id, sourceType, sourceId, serverId, title, detail, status, openedAt, resolvedAt, resolution, acknowledgedAt,
+    retryableEmail: ["opened", "resolved"].find(event => {
+      const entry = notifications?.[event];
+      return status === (event === "opened" ? "open" : "resolved") && entry?.status === "failed"
+        && !entry.retriedAt && entry.reason !== "UNKNOWN_ACCEPTANCE";
+    }),
     emailStatus: { opened: notifications?.opened?.status, resolved: notifications?.resolved?.status },
   };
 }

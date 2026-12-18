@@ -37,5 +37,7 @@ jobs:
           CLOUDPULSE_API_URL: https://api.example.com/api/v1
           NEXT_PUBLIC_API_URL: https://api.example.com/api/v1
           NEXT_PUBLIC_SOCKET_URL: https://api.example.com
+      - run: node --test tests/workspace.test.mjs
+      - run: node --check tests/redesign.cjs
       - run: node --check tests/onboarding.cjs
       - run: npm run build

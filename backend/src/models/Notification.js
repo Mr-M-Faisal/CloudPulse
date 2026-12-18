@@ -7,4 +7,7 @@ export const notificationSchema = new mongoose.Schema({
   nextAttemptAt: Date,
   sentAt: Date,
   leaseId: String,
+  failedAt: Date,
+  reason: String,
+  retriedAt: Date,
 }, { _id: false });

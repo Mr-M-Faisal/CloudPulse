@@ -25,6 +25,8 @@ incidentSchema.index({ sourceType: 1, sourceId: 1 }, {
   partialFilterExpression: { status: "open" },
 });
 incidentSchema.index({ owner: 1, openedAt: -1 });
+// Match the filtered history's deterministic sort, including timestamp ties.
+incidentSchema.index({ owner: 1, status: 1, openedAt: -1, _id: -1 });
 incidentSchema.index({ serverId: 1, status: 1 });
 incidentSchema.index({ "notifications.opened.nextAttemptAt": 1 }, { sparse: true });
 incidentSchema.index({ "notifications.resolved.nextAttemptAt": 1 }, { sparse: true });

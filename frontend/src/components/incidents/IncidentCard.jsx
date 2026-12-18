@@ -1,3 +1,4 @@
+import RetryEmail from "./RetryEmail";
 import AcknowledgeButton from "./AcknowledgeButton";
 
 const label = {
@@ -59,6 +60,7 @@ export default function IncidentCard({ incident }) {
           {incident.emailStatus.resolved && ` · Recovery: ${incident.emailStatus.resolved}`}
         </p>
       )}
+      {incident.retryableEmail && <RetryEmail id={incident.id} event={incident.retryableEmail} />}
       {!resolved && !incident.acknowledgedAt && <AcknowledgeButton id={incident.id} />}
     </article>
   );

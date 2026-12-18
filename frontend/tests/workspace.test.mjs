@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { buildChartSeries } from "../src/utils/metricSeries.js";
 import assert from "node:assert/strict";
 import { normalize, defaults, csv, formatTime } from "../src/components/workspace/preferences.mjs";
 import { trace, summarize } from "../src/components/charts/stats.mjs";
@@ -47,4 +48,22 @@ test("Missing data begins a new path", () => {
 test("UTC preference applies a consistent clock", () => {
   assert.equal(formatTime("2026-01-10T23:45:00Z", { zone: "UTC", clock: "24h" }, true), "23:45");
   assert.equal(formatTime("bad", defaults), "—");
+});
+
+test("reboot and monitoring gaps restart throughput baselines", () => {
+  const points = [10, 11, 1, 2, 3, 4].map((uptimeSeconds, i) => {
+    const timestamp = new Date((i + Number(i >= 4)) * 60000).toISOString();
+    return { timestamp, sampleTime: timestamp, uptimeSeconds, networkBytesReceived: 60 * i };
+  });
+  const rows = buildChartSeries({ from: points[0].timestamp, to: points.at(-1).timestamp, bucketMinutes: 1, points });
+  assert.deepEqual(rows.map(row => row.receiveRate), [null, 1, null, 1, null, null, 1]);
+});
+
+test("network rates distinguish missing counters, resets and zero traffic", () => {
+  const points = [null, 20, 20, 2, 62].map((networkBytesSent, index) => {
+    const timestamp = new Date(index * 60000).toISOString();
+    return { networkBytesSent, uptimeSeconds: index * 60, timestamp, sampleTime: timestamp };
+  });
+  const series = buildChartSeries({ from: points[0].timestamp, to: points.at(-1).timestamp, bucketMinutes: 1, points });
+  assert.deepEqual(series.map(row => row.transmitRate), [null, null, 0, null, 1]);
 });

@@ -1,0 +1,7 @@
+# Adaptive monitoring
+
+Open Infrastructure Health as the server owner. The existing review now uses completed UTC minute averages for CPU and memory. Each server has its own baseline. It excludes overlapping resolved incident minutes and suppresses the feature during open incidents, stale scores, more than 20 recent incident periods or sparse data.
+
+For each field, require 90 valid minute buckets from the preceding 120 and all 15 subsequent minutes. Sort the earlier values. Use the lower integer rank of (count − 1) × percentile for p10 and p90. Recommend investigation only when **every** recent value exceeds or equals p90 plus 15 percentage points. Report current median, deviation, observed counts, time and suggested next step. Zero is valid. Missing buckets break continuity. This short history cannot establish causation or seasonality.
+
+The server and recommendation key identify one finding per evaluation. Recompute from history on each review. A normal complete window removes the finding. Insufficient evidence suppresses a finding without proving recovery. No rule edits or automatic incidents. Use existing acknowledgement controls to hide advice. Existing capacity trend, repeated deployment failure, container state, spend and availability analyses remain. No additional learned models for endpoint latency, network traffic, daily cycles or cloud spending. Agent history is never modified.

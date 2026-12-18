@@ -22,7 +22,7 @@ export async function updateAlert(owner, id, fields) {
   const restart = ["metric", "threshold", "consecutiveReadings", "enabled"].some((key) => key in fields);
   const rule = await AlertRule.findOneAndUpdate(ownedResourceQuery(owner, id, "alert"), {
     $set: { ...fields, ...(restart && { evaluationStartedAt: new Date(), breachCount: 0 }) },
-    ...(restart && { $unset: { evaluatedAt: 1, evaluatedMetricId: 1, evaluationLeaseId: 1, evaluationLeaseUntil: 1 } }),
+    ...(restart && { $unset: { evaluatedAt: 1, evaluatedSampleAt: 1, evaluatedMetricId: 1, evaluationLeaseId: 1, evaluationLeaseUntil: 1 } }),
   }, { returnDocument: "after" }).lean();
   if (!rule) throw new HttpError(404, "Alert rule not found.");
   if (restart) await resolveIncident("threshold", id, "Alert rule configuration changed.", { notify: false });

@@ -1,3 +1,5 @@
+import { ops } from "../operations/runtime.js";
+import { providerFailure } from "../operations/policy.js";
 import { Project } from "./deliveries.js";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -51,7 +53,7 @@ export async function evaluateBudget(b, data) {
 export async function syncCost(scope, manual = false, fetcher = fetchCosts) {
   const now = new Date();
   const account = await Account.findOneAndUpdate(
-    { ...scope, enabled: true, [manual ? "cooldown" : "next"]: { $lte: now }, lease: { $lte: now } },
+    { ...scope, enabled: true, ...(!manual && { blocked: { $ne: true } }), [manual ? "cooldown" : "next"]: { $lte: now }, lease: { $lte: now } },
     {
       $set: {
         lease: new Date(+now + 120000),
@@ -65,8 +67,10 @@ export async function syncCost(scope, manual = false, fetcher = fetchCosts) {
   const filter = { _id: account.id, owner: account.owner, lease: account.lease };
   try {
     const cache = await fetcher(account);
-    if (!(await Account.updateOne(filter, { $set: { cache, synced: new Date(), error: null } })).matchedCount)
-      return;
+    const update = { cache, synced: new Date(), error: null, failures: 0, blocked: false, category: null };
+    if (Date.now() >= +account.lease || !(await Account.updateOne(filter, { $set: update })).matchedCount)
+      throw new HttpError(503, "Cost sync lease expired. Check the last successful sync.");
+    if (account.failures) ops.log({ event: "cost_cache_recovered", attempts: account.failures });
     for (const budget of await Budget.find({ connection: account.id, owner: account.owner }))
       await evaluateBudget(budget, cache);
   } catch (e) {
@@ -74,7 +78,11 @@ export async function syncCost(scope, manual = false, fetcher = fetchCosts) {
       e instanceof HttpError
         ? e.message
         : "Cost sync failed. Check Cost Explorer activation, permissions or throttling. Previous data retained.";
-    await Account.updateOne(filter, { error });
+    const failure = providerFailure(account, e, delay());
+    ops.log({ event: "cost_sync_failed", level: failure.blocked ? "error" : "warn", ...failure });
+    await Account.updateOne(filter, { $set: { ...failure,
+      error: failure.blocked ? "Automatic sync paused. Verify access and sync manually." : error },
+      $max: { cooldown: failure.retryUntil } });
     throw new HttpError(503, error);
   } finally {
     await Account.updateOne(filter, { lease: new Date(0) });
@@ -83,6 +91,7 @@ export async function syncCost(scope, manual = false, fetcher = fetchCosts) {
 export async function costJob() {
   if (!principal()) return;
   const next = await Account.findOne({
+    blocked: { $ne: true },
     enabled: true,
     next: { $lte: new Date() },
     lease: { $lte: new Date() },

@@ -16,7 +16,7 @@ async function checkOne(probe) {
 
   const result = await probe(monitor);
   const checkedAt = new Date();
-  const current = await Monitor.findOneAndUpdate({ _id: monitor._id, enabled: true, leaseId }, {
+  const current = await Monitor.findOneAndUpdate({ _id: monitor._id, enabled: true, leaseId, nextCheckAt: { $gt: checkedAt } }, {
     $set: {
       status: result.ok ? "up" : "down",
       lastCheckedAt: checkedAt,
