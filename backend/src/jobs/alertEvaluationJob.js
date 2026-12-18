@@ -35,6 +35,8 @@ async function evaluateRule(id, cutoff, longestGap) {
     if (!await Server.exists({ _id: rule.serverId, owner: rule.owner, status: "online", lastSeenAt: { $gt: cutoff } })) return;
 
     const filter = { serverId: rule.serverId, receivedAt: { $gte: rule.evaluationStartedAt, $gt: cutoff } };
+    let watermark = Math.max(+cutoff, +rule.evaluatedSampleAt || 0);
+    filter.timestamp = { $gt: new Date(watermark) };
     if (rule.evaluatedAt) {
       filter.$or = [
         { receivedAt: { $gt: rule.evaluatedAt } },
@@ -42,11 +44,13 @@ async function evaluateRule(id, cutoff, longestGap) {
       ];
     }
 
-    const samples = await Metric.find(filter).select(`receivedAt ${rule.metric}`)
+    const samples = await Metric.find(filter).select(`timestamp receivedAt ${rule.metric}`)
       .sort({ receivedAt: 1, _id: 1 }).limit(30).lean();
     let breaches = rule.breachCount;
     let previousTime = rule.evaluatedAt;
     for (const sample of samples) {
+      if (+sample.timestamp <= watermark) continue;
+      watermark = +sample.timestamp;
       if (previousTime && sample.receivedAt - previousTime >= longestGap) breaches = 0;
       breaches = sample[rule.metric] >= rule.threshold ? Math.min(breaches + 1, rule.consecutiveReadings) : 0;
 
@@ -54,7 +58,7 @@ async function evaluateRule(id, cutoff, longestGap) {
       if (!await AlertRule.exists(claim)) break;
       await applyReading(rule, sample, breaches);
       const updated = await AlertRule.updateOne(claim, {
-        $set: { breachCount: breaches, evaluatedAt: sample.receivedAt, evaluatedMetricId: sample._id },
+        $set: { breachCount: breaches, evaluatedAt: sample.receivedAt, evaluatedSampleAt: sample.timestamp, evaluatedMetricId: sample._id },
       });
       if (!updated.matchedCount) break;
       previousTime = sample.receivedAt;

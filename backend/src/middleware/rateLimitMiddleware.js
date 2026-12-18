@@ -1,5 +1,14 @@
 import { rateLimit } from "express-rate-limit";
 
+export function accountLimit(limit) {
+  return rateLimit({
+    windowMs: 60_000, limit,
+    standardHeaders: "draft-8", legacyHeaders: false,
+    keyGenerator: (request) => String(request.userId),
+    message: { message: "Too many requests. Try again later." },
+  });
+}
+
 export function authRateLimit() {
   return rateLimit({
     windowMs: 15 * 60 * 1000,

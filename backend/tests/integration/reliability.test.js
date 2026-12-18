@@ -152,6 +152,18 @@ test("reliability jobs track owned incidents and deliver SMTP alerts and recover
   await runAlertEvaluation(120);
   assert.equal(await Incident.countDocuments({ sourceId: alert.id, status: "resolved" }), 1);
 
+  const before = await Server.findById(server.id);
+  for (const offset of [5000, 4000]) {
+    const delayed = { ...reading(95), timestamp: new Date(Date.now() - offset).toISOString() };
+    assert.equal((await postMetric(delayed)).status, 201);
+    assert.equal((await postMetric(delayed)).status, 200);
+  }
+  await runAlertEvaluation(120);
+  assert.equal(await Incident.countDocuments({ sourceId: alert.id }), 1);
+  const after = await Server.findById(server.id);
+  assert.deepEqual(after.lastSeenAt, before.lastSeenAt);
+  assert.deepEqual(after.lastSampleAt, before.lastSampleAt);
+
   const stale = new Date(Date.now() - 121_000);
   await Metric.updateOne({ serverId: server.id, timestamp: recovered.timestamp }, { $set: { receivedAt: stale } });
   await Server.updateOne({ _id: server.id }, { $set: { lastSeenAt: stale } });
@@ -200,6 +212,28 @@ test("reliability jobs track owned incidents and deliver SMTP alerts and recover
   assert.ok(emails.slice(0, 3).every(({ text }) => text.includes(".opened@cloudpulse.local")));
   assert.ok(emails.slice(3).every(({ text }) => text.includes(".resolved@cloudpulse.local")));
   assert.equal(await Incident.countDocuments({ "notifications.opened.status": "sent", "notifications.resolved.status": "sent" }), 3);
+  await Incident.updateOne({ _id: incident.id }, { $set: {
+    "notifications.opened": { status: "sending", attempts: 5, nextAttemptAt: new Date(0) },
+    "notifications.resolved": { status: "queued", attempts: 0, nextAttemptAt: new Date(0) },
+  } });
+  const deliveries = [];
+  await runNotifications(async (_, event) => { deliveries.push(event); return true; });
+  assert.deepEqual(deliveries, ["resolved"]);
+  assert.equal((await Incident.findById(incident.id)).notifications.opened.status, "failed");
+
+  const page = await request("/servers?page=1&limit=1");
+  assert.equal(page.headers.get("x-content-type-options"), "nosniff");
+  assert.ok(page.headers.get("x-request-id"));
+  const result = await page.json();
+  assert.equal(result.more, false);
+  assert.equal(result.servers[0].id, server.id);
+  assert.ok(!JSON.stringify(result).includes(hash));
+  assert.equal((await request("/servers?limit=101")).status, 400);
+  for (let i = 0; i < 30; i++) {
+    assert.equal((await request("/monitors", { body: {}, session: foreignCookie })).status, 400);
+  }
+  assert.equal((await request("/monitors", { body: {}, session: foreignCookie })).status, 429);
+  assert.equal((await request("/monitors", { body: {} })).status, 400);
   const ownerIncidents = await request("/incidents?status=resolved");
   assert.equal((await ownerIncidents.json()).incidents.length, 3);
   assert.deepEqual(await (await request("/incidents", { session: foreignCookie })).json(), { incidents: [] });

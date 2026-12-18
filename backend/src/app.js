@@ -3,6 +3,7 @@ import { dockerRoutes } from "./routes/docker.js";
 import { costRoutes } from "./routes/costs.js";
 import { githubHook, deliveryRoutes } from "./routes/deliveries.js";
 import { analysisRoutes } from "./routes/healthAnalysis.js";
+import { requestContext } from "./middleware/requestContext.js";
 import cors from "cors";
 import express from "express";
 import { errorMiddleware, HttpError } from "./middleware/errorMiddleware.js";
@@ -26,12 +27,12 @@ export function createApp({
   // Only nginx can reach Node, and only the ALB can reach nginx.
   if (beanstalk) app.set("trust proxy", 2);
   app.locals.installation = { publicApiUrl, enrollmentTtl, verifyRelease: secureCookies };
+  app.use(requestContext());
   app.use(releaseRoutes());
   app.use("/api/v1/webhooks/github",githubHook());
   app.use(cors({ origin }));
   app.use("/api/v1/health", healthRoutes);
   app.use("/api/v1", (request, response, next) => {
-    response.set("Cache-Control", "private, no-store");
     const requestOrigin = request.get("origin");
     const fetchSite = request.get("sec-fetch-site");
     if (!["GET", "HEAD", "OPTIONS"].includes(request.method)) {

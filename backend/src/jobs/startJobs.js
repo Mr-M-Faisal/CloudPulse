@@ -22,8 +22,8 @@ export function startJobs(env, onStatus) {
 
   const active = new Set();
   const tasks = definitions.map(([name, interval, run]) => cron.schedule(interval, () => {
-    const completion = run().catch((error) => {
-      console.error(`CloudPulse ${name} failed (${error.name}).`);
+    const completion = run().catch(() => {
+      console.error(JSON.stringify({ time: new Date().toISOString(), level: "error", event: "job_failed", name }));
     }).finally(() => active.delete(completion));
     active.add(completion);
     return completion;

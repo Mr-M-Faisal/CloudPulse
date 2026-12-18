@@ -48,6 +48,7 @@ async function start() {
   const stopJobs = startJobs(env, (updated) => emitServerStatus(io, updated));
   console.log(`CloudPulse API listening on port ${env.PORT}.`);
 
+  let draining = false;
   async function shutdown() {
     await Promise.all([stopJobs(), io.close()]);
     cloudWatch?.close();
@@ -55,19 +56,23 @@ async function start() {
   }
 
   function handleShutdown() {
-    process.off("SIGINT", handleShutdown);
-    process.off("SIGTERM", handleShutdown);
+    if (draining) return;
+    draining = app.locals.draining = true;
+    setTimeout(() => {
+      console.error(JSON.stringify({ level: "error", event: "shutdown_timeout" }));
+      process.exit(1);
+    }, 25_000).unref();
     shutdown().catch(() => {
       console.error("CloudPulse API failed to shut down cleanly.");
       process.exitCode = 1;
     });
   }
 
-  process.once("SIGINT", handleShutdown);
-  process.once("SIGTERM", handleShutdown);
+  process.on("SIGINT", handleShutdown);
+  process.on("SIGTERM", handleShutdown);
 }
 
-start().catch((error) => {
-  console.error(error.message);
+start().catch(() => {
+  console.error(JSON.stringify({ level: "error", event: "startup_failed", hint: "Check configuration, database connectivity and port." }));
   process.exitCode = 1;
 });

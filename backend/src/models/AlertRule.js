@@ -17,6 +17,7 @@ const ruleSchema = new mongoose.Schema({
   enabled: { type: Boolean, default: true },
   evaluationStartedAt: { type: Date, required: true },
   evaluatedAt: Date,
+  evaluatedSampleAt: Date,
   evaluatedMetricId: mongoose.Schema.Types.ObjectId,
   breachCount: { type: Number, default: 0 },
   evaluationLeaseId: String,

@@ -1,4 +1,5 @@
 import { setupRoutes } from "./enrollmentRoutes.js";
+import { accountLimit } from "../middleware/rateLimitMiddleware.js";
 import { Router } from "express";
 import { cloudHistory, details, list, register, remove } from "../controllers/serverController.js";
 import { chart, history } from "../controllers/metricController.js";
@@ -13,7 +14,7 @@ export function createServerRoutes(jwtSecret, cloudWatch) {
   router.use(setupRoutes());
   router.get("/", list);
   router.post("/", validateBody(serverRegistrationSchema), register);
-  router.get("/:id/metrics/chart", chart);
+  router.get("/:id/metrics/chart", accountLimit(120), chart);
   router.get("/:id/metrics", history);
   router.get("/:id/cloudwatch", (request, response) => cloudHistory(request, response, cloudWatch));
   router.get("/:id", (request, response) => details(request, response, cloudWatch));

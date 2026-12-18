@@ -47,9 +47,15 @@ export async function ingestMetric(agent, { serverId, timestamp, ...readings }, 
   const credential = !stored && agent.pendingTokenHash
     ? { _id: agent._id, $or: [{ pendingTokenHash: agent.pendingTokenHash }, { agentTokenHash: agent.pendingTokenHash }] }
     : agent;
-  const server = await Server.findOneAndUpdate(credential, {
-    $max: { lastSeenAt: result.value.receivedAt },
-    ...(stored && { $set: {
+  // First delivery with a replacement credential must still complete enrollment.
+  // Compare and write atomically. A delayed packet belongs in history only.
+  const current = stored && !agent.pendingTokenHash ? {
+    ...credential, $or: [{ lastSampleAt: { $exists: false } }, { lastSampleAt: { $lt: timestamp } }],
+  } : credential;
+  const projection = { owner: 1, lastSeenAt: 1, updatedAt: 1 };
+  const server = !stored ? await Server.findOne(credential, projection).lean() : await Server.findOneAndUpdate(current, {
+    $max: { lastSeenAt: result.value.receivedAt, lastSampleAt: timestamp },
+    $set: {
       status: "online",
       detectedHostname: readings.hostname,
       os: readings.os,
@@ -58,9 +64,13 @@ export async function ingestMetric(agent, { serverId, timestamp, ...readings }, 
         agentTokenHash: agent.pendingTokenHash, installedAt: new Date(now),
         setupState: "connected", agentVersion: readings.agentVersion || "unknown",
       }),
-    } }),
-    ...(stored && agent.pendingTokenHash && { $unset: { pendingTokenHash: 1, setupId: 1, setupExpiresAt: 1 } }),
-  }, { projection: { owner: 1, lastSeenAt: 1, updatedAt: 1 }, returnDocument: "after" }).lean();
+    },
+    ...(agent.pendingTokenHash && { $unset: { pendingTokenHash: 1, setupId: 1, setupExpiresAt: 1 } }),
+  }, { projection, returnDocument: "after" }).lean();
+  if (!server && stored && !agent.pendingTokenHash) {
+    const existing = await Server.exists({ ...credential, lastSampleAt: { $gte: timestamp } });
+    if (existing) return { stored, historical: true };
+  }
   if (!server) {
     throw new HttpError(401, "Invalid agent credentials.");
   }

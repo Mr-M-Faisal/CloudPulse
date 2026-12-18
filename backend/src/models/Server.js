@@ -14,6 +14,7 @@ const serverSchema = new mongoose.Schema({
   setupExpiresAt: Date,
   pendingTokenHash: { type: String, select: false },
   status: { type: String, default: "pending", required: true },
+  lastSampleAt: Date,
   lastSeenAt: { type: Date, default: null },
   agentTokenHash: { type: String, select: false },
 }, { timestamps: true });
