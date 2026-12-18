@@ -12,13 +12,13 @@ export function requestContext() {
       "X-Frame-Options": "DENY",
       "Cache-Control": "private, no-store",
     });
+    const area = /^\/api\/v1\/(auth|servers|metrics|monitors|agent|webhooks|health)(?:\/|$)/.exec(request.path)?.[1];
     response.once("finish", () => {
       const status = response.statusCode;
       const failure = status >= 500;
       if (!failure && (![401, 403, 429].includes(status) || Date.now() < nextWarning)) return;
       if (!failure) nextWarning = Date.now() + 1000;
       // No raw URL, headers, exception details or request data.
-      const area = /^\/api\/v1\/(auth|servers|metrics|monitors|agent|webhooks|health)(?:\/|$)/.exec(request.path)?.[1];
       const log = failure ? console.error : console.warn;
       log(JSON.stringify({
         time: new Date().toISOString(), level: failure ? "error" : "warn",
