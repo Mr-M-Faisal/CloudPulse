@@ -1,4 +1,5 @@
 "use client";
+import { Pin, Export } from "@/components/workspace/UI";
 
 import { useState } from "react";
 import { useData, Page, Cards, Table, Select, Field, fmt, date, button } from "@/components/insights/Shared";
@@ -269,8 +270,9 @@ export default function Deployments() {
         refresh={result.reload}
       />
       {projects.map((p) => (
-        <details className="panel p-4" key={p._id}>
+        <details id={p._id} className="panel p-4" key={p._id}>
           <summary className="cursor-pointer">
+            <Pin resource={"project:" + p._id} label={p.name} />
             {p.name} · {p.provider} · {p.error || "Last sync " + date(p.synced)}
           </summary>
           <div className="mt-4 grid gap-4">
@@ -392,6 +394,11 @@ export default function Deployments() {
             : "—",
           "Latest deployment": date(releases[0]?.end),
         }}
+      />
+      <Export
+        name="filtered-runs"
+        headers={["Type", "Status", "Started UTC", "Ended UTC", "Duration seconds"]}
+        rows={shown.map((r) => [r.kind, r.status, r.start, r.end, r.duration])}
       />
       <Table
         head={[

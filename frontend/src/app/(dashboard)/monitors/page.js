@@ -13,13 +13,24 @@ export default async function MonitorsPage() {
       <RefreshPage />
       <div>
         <h1 className="text-4xl font-bold tracking-[-.05em]">Endpoint monitors</h1>
-        <p className="mt-2 text-muted">Check availability and response times for authorized websites and APIs.</p>
+        <p className="mt-2 text-muted">
+          Check availability and response times for authorized websites and APIs.
+        </p>
       </div>
       <div className="grid items-start gap-5 lg:grid-cols-[21rem_minmax(0,1fr)]">
-        <div className="panel p-5"><MonitorForm /></div>
+        <div id="new-monitor" className="panel p-5">
+          <MonitorForm />
+        </div>
         <div className="grid min-w-0 gap-4">
-          {monitors.length ? monitors.map((monitor) => <MonitorCard key={monitor.id} monitor={monitor} />)
-            : <EmptyState icon={Globe2} title="No endpoints monitored" description="Add an endpoint to start tracking its availability and response time." />}
+          {monitors.length ? (
+            monitors.map((monitor) => <MonitorCard key={monitor.id} monitor={monitor} />)
+          ) : (
+            <EmptyState
+              icon={Globe2}
+              title="No endpoints monitored"
+              description="Add an endpoint to start tracking its availability and response time."
+            />
+          )}
         </div>
       </div>
     </section>

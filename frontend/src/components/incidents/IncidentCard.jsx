@@ -1,16 +1,23 @@
 import AcknowledgeButton from "./AcknowledgeButton";
 
-const label = { docker: "Container", budget: "Budget", pipeline: "Pipeline", offline: "Agent offline", threshold: "Threshold", monitor: "Endpoint check" };
-const date = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
+const label = {
+  docker: "Container",
+  budget: "Budget",
+  pipeline: "Pipeline",
+  offline: "Agent offline",
+  threshold: "Threshold",
+  monitor: "Endpoint check",
+};
+import { Stamp } from "../workspace/UI";
 
 function IncidentTime({ value }) {
-  return <time dateTime={value}>{date.format(new Date(value))} UTC</time>;
+  return <Stamp value={value} />;
 }
 
 export default function IncidentCard({ incident }) {
   const resolved = incident.status === "resolved";
   return (
-    <article className="panel grid gap-4 p-5 sm:p-6">
+    <article id={incident.id} className="panel grid gap-4 p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-sm text-muted">{label[incident.sourceType]}</p>
@@ -23,9 +30,28 @@ export default function IncidentCard({ incident }) {
       <p className="text-sm text-muted">{incident.detail}</p>
       {incident.resolution && <p className="text-sm text-success">{incident.resolution}</p>}
       <dl className="grid gap-3 text-sm sm:grid-cols-3">
-        <div><dt className="text-muted">Opened</dt><dd><IncidentTime value={incident.openedAt} /></dd></div>
-        {incident.resolvedAt && <div><dt className="text-muted">Resolved</dt><dd><IncidentTime value={incident.resolvedAt} /></dd></div>}
-        {incident.acknowledgedAt && <div><dt className="text-muted">Acknowledged</dt><dd><IncidentTime value={incident.acknowledgedAt} /></dd></div>}
+        <div>
+          <dt className="text-muted">Opened</dt>
+          <dd>
+            <IncidentTime value={incident.openedAt} />
+          </dd>
+        </div>
+        {incident.resolvedAt && (
+          <div>
+            <dt className="text-muted">Resolved</dt>
+            <dd>
+              <IncidentTime value={incident.resolvedAt} />
+            </dd>
+          </div>
+        )}
+        {incident.acknowledgedAt && (
+          <div>
+            <dt className="text-muted">Acknowledged</dt>
+            <dd>
+              <IncidentTime value={incident.acknowledgedAt} />
+            </dd>
+          </div>
+        )}
       </dl>
       {(incident.emailStatus.opened || incident.emailStatus.resolved) && (
         <p className="text-sm text-muted">

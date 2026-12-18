@@ -98,7 +98,8 @@ async function test() {
     for (const width of [360,1280]){
       await page.setViewportSize({width,height:800});
       for(const [route,expected] of [["docker","browser-test"],["costs","AWS is disabled"],["deployments","Connect a project"],["infrastructure-health","Insufficient data"]]){
-        await page.locator('nav a[href="/'+route+'"]').click();
+        if(width<1024)await page.getByRole("button",{name:"Open navigation"}).click();
+        await page.locator((width<1024?'dialog':'aside')+' nav a[href="/'+route+'"]').click();
         await page.getByText(expected,{exact:false}).first().waitFor();
         if(route==="docker"){
           await page.getByText("browser-test",{exact:true}).click();
@@ -109,7 +110,7 @@ async function test() {
       }
     }
     for (const name of ["dashboard","servers","monitors","alerts","incidents"]) {
-      await page.locator('nav a[href="/'+name+'"]').click();
+      await page.locator('aside nav a[href="/'+name+'"]').click();
       await page.waitForURL(site+"/"+name);
       await page.locator("main h1").first().waitFor();
     }
@@ -120,7 +121,7 @@ async function test() {
     await page.route("**/api/v1/deployments**", route=>route.fulfill({json:route.request().url().includes("/runs/")
       ?{project,run:runs[0],rows:[]}:{projects:[project],runs,ready:true}}));
     await page.goto(site+"/deployments");
-    await page.getByText("Connect a project").click();
+    await page.locator("main summary:visible").filter({ hasText: /^Connect a project$/ }).click();
     await page.locator("input[name=token]").first().waitFor();
     await page.getByRole("button",{name:"Next",exact:true}).click();
     await page.getByText("2 / 2").waitFor();
@@ -135,8 +136,8 @@ async function test() {
     assert.deepEqual(browserErrors,[]);
     await page.goto(site+"/servers/"+serverId);
     page.once("dialog", dialog => dialog.accept());
-    await page.getByText("Manage Agent").click();
-    await page.getByText("Revoke agent access").click();
+    await page.getByRole("button", { name: "Manage Agent", exact: true }).click();
+    await page.getByRole("button", { name: "Revoke agent access", exact: true }).click();
     await page.getByText("revoked", { exact: true }).waitFor();
     console.log("Revocation passed");
   } finally { await browser.close(); }
