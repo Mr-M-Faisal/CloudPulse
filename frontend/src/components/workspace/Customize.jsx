@@ -3,7 +3,6 @@ import { ArrowUp, ArrowDown } from "lucide-react";
 import { useWorkspace } from "./UI";
 import { choices, widgets, defaults } from "./preferences.mjs";
 const labels = {
-  theme: "Theme",
   density: "Density",
   range: "Default chart window",
   refresh: "Summary refresh",

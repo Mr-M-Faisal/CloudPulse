@@ -25,9 +25,8 @@ async function responsive(page) {
   };
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.locator(".recharts-surface").first().waitFor();
-  for (const width of process.env.FULL_WIDTHS ? widths : [320, 390, 768, 1366]) {
-    await page.setViewportSize({ width, height: 850 });
-    await page.waitForFunction(() => {
+  const waitForCharts = () =>
+    page.waitForFunction(() => {
       const charts = [...document.querySelectorAll(".recharts-responsive-container .recharts-surface")];
       return (
         charts.length >= 5 &&
@@ -37,6 +36,9 @@ async function responsive(page) {
         })
       );
     });
+  for (const width of process.env.FULL_WIDTHS ? widths : [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 850 });
+    await waitForCharts();
     await checkLayout();
   }
   await page.setViewportSize({ width: 375, height: 812 });
@@ -58,13 +60,29 @@ async function responsive(page) {
   await page.keyboard.press("Escape");
   await dialog.waitFor({ state: "hidden" });
   assert.ok(await drawer.evaluate((el) => document.activeElement === el));
+  const chart = await page.locator(".recharts-surface").first().elementHandle();
+  const range = page.locator('[aria-label="History range"] [aria-pressed="true"]');
+  const previousRange = await range.innerText();
+  const sockets = [];
+  const onSocket = () => sockets.push(true);
+  page.on("websocket", onSocket);
   await drawer.click();
   await button("Appearance").click();
+  await button("Rose Pink").click();
   await button(/^light$/i).click();
   await page.locator('.cp[data-theme="light"]').waitFor();
+  await page.locator('.cp[data-accent="rose"]').waitFor();
+  assert.equal(await range.innerText(), previousRange);
+  assert.ok(await chart.evaluate((el) => el.isConnected), "chart was remounted");
+  page.off("websocket", onSocket);
+  assert.equal(sockets.length, 0);
   await page.setViewportSize({ width: 390, height: 844 });
+  await waitForCharts();
+  await checkLayout();
   await button("Expand CPU utilization").click();
   await page.getByRole("dialog").waitFor();
+  await page.getByRole("dialog").locator(".recharts-surface").first().waitFor();
+  await waitForCharts();
   await checkLayout();
   await page.keyboard.press("Escape");
   await page.getByRole("dialog").waitFor({ state: "hidden" });

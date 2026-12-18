@@ -9,7 +9,7 @@ import { formatPercent } from "@/utils/metricFormat";
 const MetricChart = dynamic(() => import("@/components/charts/MetricChart"), {
   loading: () => <Skeleton large label="Loading EC2 chart" />,
 });
-const series = [{ key: "cpuUsage", label: "EC2 CPU", color: "#ffbf80" }];
+const series = [{ key: "cpuUsage", label: "EC2 CPU", color: "var(--chart-cpu)" }];
 
 export default function CloudWatchPanel({ serverId }) {
   const [points, setPoints] = useState(null);

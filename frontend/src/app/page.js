@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowRight, BellRing, Globe2, Pause, Play, Server } from "lucide-react";
 import Link from "next/link";
 import ServiceStatus from "@/components/dashboard/ServiceStatus";
+import PublicAppearance from "@/components/workspace/Appearance";
 import Brand from "@/components/layout/Brand";
 import InfrastructureScene from "@/components/scene/InfrastructureScene";
 
@@ -28,10 +29,11 @@ export default function Home() {
     <div className="public-shell min-h-screen">
       <header className="sticky top-0 z-20 border-b border-line">
         <div className="site-wrap flex min-h-[4.65rem] items-center justify-between gap-3">
-          <Brand dark />
+          <Brand />
           <nav className="flex items-center gap-2 sm:gap-4" aria-label="Main navigation">
             <a href="#capabilities" className="hidden text-sm font-semibold text-muted hover:text-ink sm:inline">Features</a>
             <a href="#service-status" className="text-sm font-semibold text-muted hover:text-ink"><span className="hidden sm:inline">Service </span><span className="max-sm:capitalize">status</span></a>
+            <PublicAppearance />
             <Link prefetch={false} href="/login" className="action action-secondary">Sign in</Link>
           </nav>
         </div>

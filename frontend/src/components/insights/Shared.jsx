@@ -121,7 +121,7 @@ export function Plot({ title, data, fields, range }) {
       series={Object.entries(fields).map(([key, label], i) => ({
         key,
         label,
-        color: ["#83f3cf", "#aa94ff", "#6de5e7"][i],
+        color: ["var(--chart-memory)", "var(--chart-cpu)", "var(--chart-received)"][i],
       }))}
       emptyMessage="Waiting for enough observations."
     />

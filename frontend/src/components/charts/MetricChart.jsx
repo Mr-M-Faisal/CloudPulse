@@ -17,7 +17,7 @@ import { summarize } from "./stats.mjs";
 import { useId, useMemo, useState } from "react";
 
 const tooltipStyle = {
-  background: "var(--color-surface)",
+  background: "var(--chart-tooltip)",
   border: "1px solid var(--color-line)",
   borderRadius: "0.55rem",
 };
@@ -74,17 +74,6 @@ function Plot({
   const series = useMemo(
     () =>
       all
-        .map((s, i) => ({
-          ...s,
-          color:
-            {
-              cpuUsage: "var(--purple)",
-              memoryUsage: "var(--color-brand)",
-              diskUsage: "var(--color-warning)",
-            }[s.key] ||
-            ["var(--color-accent)", "var(--color-brand)", "var(--purple)"][i] ||
-            s.color,
-        }))
         .filter((s) => !hidden.includes(s.key)),
     [all, hidden],
   );
@@ -188,7 +177,7 @@ function Plot({
                   </linearGradient>
                 ))}
               </defs>
-              <CartesianGrid vertical={false} stroke="var(--color-line)" strokeDasharray="3 5" />
+              <CartesianGrid vertical={false} stroke="var(--chart-grid)" strokeDasharray="3 5" />
               <XAxis
                 dataKey="time"
                 type="number"
@@ -233,7 +222,7 @@ function Plot({
                 contentStyle={tooltipStyle}
                 wrapperStyle={{ maxWidth: "100%", whiteSpace: "normal", pointerEvents: "none" }}
                 labelStyle={{ color: "var(--color-ink)" }}
-                cursor={{ stroke: "#8894b4", strokeDasharray: "3 3" }}
+                cursor={{ stroke: "var(--chart-axis)", strokeDasharray: "3 3" }}
               />
               {series.map(({ key, label, color }, seriesIndex) => (
                 <Area

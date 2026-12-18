@@ -194,7 +194,7 @@ export default function DashboardOverview({ servers }) {
             active?.length ? up.length + " / " + active.length : null,
             active?.length ? "Latest checks" : sites ? "No active monitors" : "Awaiting data",
             "/monitors",
-            "text-brand",
+            "text-success",
           ],
           [
             ShieldAlert,

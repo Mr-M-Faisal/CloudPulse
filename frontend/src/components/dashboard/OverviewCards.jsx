@@ -3,16 +3,16 @@ import { Clock3, Cpu, HardDrive, MemoryStick } from "lucide-react";
 import { formatDuration, formatPercent } from "@/utils/metricFormat";
 
 const cards = [
-  { label: "CPU usage", key: "cpuUsage", icon: Cpu, color: "text-brand", format: formatPercent },
+  { label: "CPU usage", key: "cpuUsage", icon: Cpu, color: "text-(--chart-cpu)", format: formatPercent },
   {
     label: "Memory usage",
     key: "memoryUsage",
     icon: MemoryStick,
-    color: "text-accent",
+    color: "text-(--chart-memory)",
     format: formatPercent,
   },
   { label: "Disk usage", key: "diskUsage", icon: HardDrive, color: "text-warning", format: formatPercent },
-  { label: "Uptime", key: "uptimeSeconds", icon: Clock3, color: "text-brand", format: formatDuration },
+  { label: "Uptime", key: "uptimeSeconds", icon: Clock3, color: "text-(--chart-uptime)", format: formatDuration },
 ];
 
 function Change({ history, metric }) {

@@ -30,16 +30,16 @@ function Bars({ title, rows }) {
       {rows.length ? (
         <ResponsiveContainer width="100%" height={230}>
           <BarChart data={rows.slice(0, 8).map(([name, cost]) => ({ name, cost }))} layout="vertical">
-            <XAxis type="number" tickFormatter={fmt} />
+            <XAxis stroke="var(--chart-axis)" type="number" tickFormatter={fmt} />
             <YAxis
               type="category"
               dataKey="name"
               width={120}
-              tick={{ fontSize: 11 }}
+              stroke="var(--chart-axis)" tick={{ fontSize: 11 }}
               tickFormatter={(v) => v.slice(0, 18)}
             />
-            <Tooltip contentStyle={{ background: "#101d29" }} formatter={fmt} />
-            <Bar dataKey="cost" fill="#80efd1" radius={4} />
+            <Tooltip cursor={{fill:"var(--hover)"}} contentStyle={{ background: "var(--chart-tooltip)", color:"var(--color-ink)", borderColor:"var(--color-line)" }} formatter={fmt} />
+            <Bar dataKey="cost" fill="var(--chart-memory)" radius={4} />
           </BarChart>
         </ResponsiveContainer>
       ) : (

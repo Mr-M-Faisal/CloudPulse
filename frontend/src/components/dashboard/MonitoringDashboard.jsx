@@ -27,32 +27,32 @@ const ranges = [
 const chartDefinitions = [
   {
     title: "CPU utilization",
-    series: [{ key: "cpuUsage", label: "CPU", color: "#aa94ff" }],
+    series: [{ key: "cpuUsage", label: "CPU", color: "var(--chart-cpu)" }],
     formatValue: formatPercent,
     percentage: true,
   },
   {
     title: "Memory utilization",
-    series: [{ key: "memoryUsage", label: "Memory", color: "#6de5e7" }],
+    series: [{ key: "memoryUsage", label: "Memory", color: "var(--chart-memory)" }],
     formatValue: formatPercent,
     percentage: true,
   },
   {
     title: "Disk utilization",
-    series: [{ key: "diskUsage", label: "Disk", color: "#ffbf80" }],
+    series: [{ key: "diskUsage", label: "Disk", color: "var(--chart-disk)" }],
     formatValue: formatPercent,
     percentage: true,
   },
   {
     title: "System uptime",
-    series: [{ key: "uptimeSeconds", label: "Uptime", color: "#b3a2fb" }],
+    series: [{ key: "uptimeSeconds", label: "Uptime", color: "var(--chart-uptime)" }],
     formatValue: formatDuration,
   },
   {
     title: "Network throughput",
     series: [
-      { key: "receiveRate", label: "Received", color: "#aa94ff" },
-      { key: "transmitRate", label: "Sent", color: "#6de5e7" },
+      { key: "receiveRate", label: "Received", color: "var(--chart-received)" },
+      { key: "transmitRate", label: "Sent", color: "var(--chart-sent)" },
     ],
     formatValue: formatByteRate,
     emptyMessage: "Throughput appears after two consecutive intervals report network counters.",
