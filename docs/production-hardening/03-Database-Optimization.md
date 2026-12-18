@@ -1,0 +1,7 @@
+# MongoDB access and storage
+
+A2. Add the Incident index on owner, status, openedAt descending and _id descending. The status-filtered query matches equality fields and then a stable sort. Explain on 1,000 matching records with a 100 row cap fell from 1,000 keys and documents plus sorting to 100 each without sorting. The additional index incurs storage and write cost. Keep the existing indexes for other queries. Verify index creation before roll-out on a large Atlas collection. No index drops or data rewrite.
+
+Server uses owner and creation order for lists, status and lastSeenAt for detection. Metric uses a unique server and collection time pair, receipt order with ID tie-breaker for alert reads and absolute expiry TTL. The chart aggregation now has an eight-second database deadline. Pool size is 20 per client with a five-second checkout bound. Count monitoring connections and deployment overlap separately. Alert on checkout timeouts, replication lag, slow reads and disk usage.
+
+Default retention in days is 30 for host readings and endpoint checks, 7 for container samples, 90 for delivery runs and integration audits, 7 for receipts and health dismissals. Setup credentials normally expire after ten minutes. TTL cleanup is asynchronous. Reducing future retention does not rewrite existing expiration dates. Incidents require an explicit archival policy. Review actual collection and index sizes weekly before changing retention. Never run blanket cleanup against active incidents.

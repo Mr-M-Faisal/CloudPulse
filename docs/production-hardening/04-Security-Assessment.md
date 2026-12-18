@@ -1,0 +1,9 @@
+# Security review
+
+A3 and A8. Use the [Express security guidance](https://expressjs.com/en/advanced/best-practice-security/) and [OWASP logging guidance](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html) as deployment references.
+
+- Keep HTTPS, same-origin browser API rewrites, restricted origins, HttpOnly production cookies and short socket tickets. Only trust the configured proxy path. The API now sets no-store by default, blocks framing and disables MIME guessing. Next restricts framing to self. Verify CDN precedence and immutable release caching on staging.
+- Account checks precede the new limits of 120 chart reads and 30 monitor creations per minute. Existing login and per-agent limits remain separate. Memory counters reset at restart and are not shared between instances. Restrict traffic upstream too.
+- Unsupported encodings return 415. Selected database timeouts return 503 with retry guidance. Logs include generated request ID, status, time, category and duration for server failures. Authorization and throttling warnings are sampled to one per process per second. No request bodies, query strings, cookies, raw exceptions or submitted IDs in these events. Use platform counters for totals. Restrict log access and retention.
+- Existing owner filters, webhook signatures, credential encryption, scoped AWS role configuration, one-use enrollment and pinned public DNS checks remain essential. Review role permissions, signing material, secret rotation and outbound controls with operators. No production credentials or real provider requests used.
+- npm runtime audits returned zero known findings for both packages at test time. No dependency additions or removals. This does not cover all transitive build tools, Python advisories, container images, provider permissions or prior Git history.
