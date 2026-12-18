@@ -263,13 +263,14 @@ export function deliveryRoutes(secret) {
     const owner = req.userId;
     const projects = await Project.find({ owner }).limit(30);
     const query = parse(z.object({ before: z.iso.datetime().optional(), project: id.optional() }), req.query);
-    const runs = await Run.find({
+    const ids = projects.filter(p => !query.project || p.id === query.project).map(p => p.id);
+    const runs = ids.length ? await Run.find({
       owner,
-      project: { $in: projects.filter((p) => !query.project || p.id === query.project).map((p) => p.id) },
+      project: { $in: ids },
       ...(query.before && { start: { $lt: new Date(query.before) } }),
     })
-      .sort({ start: -1 })
-      .limit(200);
+      .sort({ start: -1, _id: -1 })
+      .limit(200) : [];
     res.json({ projects, runs, ready: ready(), webhookBase: req.app.locals.installation.publicApiUrl });
   });
   api.post("/discover", async (req, res) => {

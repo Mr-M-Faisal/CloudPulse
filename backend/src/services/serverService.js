@@ -6,7 +6,7 @@ import { closeServerIncidents } from "./incidentService.js";
 
 function publicServer(server) {
   return {
-    id: server.id,
+    id: server._id.toString(),
     name: server.name,
     hostname: server.hostname || server.detectedHostname || null,
     provider: server.provider,
@@ -31,9 +31,15 @@ export function ownerQuery(userId, id) {
   return { owner: userId, _id: id };
 }
 
-export async function listServers(userId) {
-  const servers = await Server.find({ owner: userId }).sort({ createdAt: -1, _id: -1 });
-  return servers.map(publicServer);
+const publicFields = "name hostname provider detectedHostname os agentVersion installedAt setupState setupExpiresAt status updatedAt lastSeenAt createdAt";
+
+export async function listServers(userId, { page = 1, limit } = {}) {
+  const query = Server.find({ owner: userId }).select(publicFields).sort({ createdAt: -1, _id: -1 });
+  if (limit) query.skip((page - 1) * limit).limit(limit + 1);
+  const servers = await query.lean();
+  return limit
+    ? { servers: servers.slice(0, limit).map(publicServer), more: servers.length > limit }
+    : { servers: servers.map(publicServer) };
 }
 
 export async function registerServer(userId, { name, hostname, provider }) {
@@ -42,7 +48,7 @@ export async function registerServer(userId, { name, hostname, provider }) {
 }
 
 export async function getServer(userId, id) {
-  const server = await Server.findOne(ownerQuery(userId, id));
+  const server = await Server.findOne(ownerQuery(userId, id)).select(publicFields).lean();
   if (!server) {
     throw new HttpError(404, "Server not found.");
   }

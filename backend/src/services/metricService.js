@@ -3,7 +3,7 @@ import mongoose from "mongoose";
 import { HttpError } from "../middleware/errorMiddleware.js";
 import { Metric } from "../models/Metric.js";
 import { Server } from "../models/Server.js";
-import { getServer } from "./serverService.js";
+import { ownerQuery } from "./serverService.js";
 
 const dayMilliseconds = 86_400_000;
 const futureSkewMilliseconds = 300_000;
@@ -73,8 +73,12 @@ export async function ingestMetric(agent, { serverId, timestamp, ...readings }, 
   };
 }
 
+async function requireServer(userId, serverId) {
+  if (!await Server.exists(ownerQuery(userId, serverId))) throw new HttpError(404, "Server not found.");
+}
+
 export async function listMetrics(userId, serverId, { from, before, limit }) {
-  await getServer(userId, serverId);
+  await requireServer(userId, serverId);
 
   const filter = { serverId };
   if (from || before) {
@@ -91,13 +95,13 @@ export async function listMetrics(userId, serverId, { from, before, limit }) {
 }
 
 export async function getMetricChart(userId, serverId, range) {
-  await getServer(userId, serverId);
+  await requireServer(userId, serverId);
   const { minutes, bucketMinutes } = chartRanges[range];
   const to = new Date();
   const from = new Date(to.getTime() - minutes * minuteMilliseconds);
   const metricServerId = new mongoose.Types.ObjectId(serverId);
 
-  const [points, latest] = await Promise.all([
+  const [points, latest, projects] = await Promise.all([
     Metric.aggregate([
       { $match: { serverId: metricServerId, timestamp: { $gte: from, $lte: to } } },
       { $sort: { timestamp: 1 } },
@@ -113,11 +117,14 @@ export async function getMetricChart(userId, serverId, range) {
       } },
       { $sort: { _id: 1 } },
       { $project: { _id: 0, timestamp: "$_id", sampleTime: 1, cpuUsage: 1, memoryUsage: 1, diskUsage: 1, networkBytesSent: 1, networkBytesReceived: 1, uptimeSeconds: 1 } },
-    ]),
+    ]).option({ maxTimeMS: 8000 }),
     Metric.findOne({ serverId: metricServerId }).select("-_id -expiresAt").sort({ timestamp: -1 }).lean(),
+    Project.find({ owner: userId, servers: serverId }).distinct("_id"),
   ]);
 
-  const projects=await Project.find({owner:userId,servers:serverId}).distinct("_id");
-  const markers=await Run.find({owner:userId,project:{$in:projects},kind:"deployment",status:"successful",end:{$gte:from,$lte:to}}).sort({end:-1}).limit(30).select("end");
+  const markers = projects.length ? await Run.find({
+    owner: userId, project: { $in: projects }, kind: "deployment",
+    status: "successful", end: { $gte: from, $lte: to },
+  }).sort({ end: -1 }).limit(30).select("end").lean() : [];
   return { from, to, bucketMinutes, points, latest, markers };
 }

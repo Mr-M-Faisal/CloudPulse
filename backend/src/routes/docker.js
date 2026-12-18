@@ -158,10 +158,11 @@ export function dockerRoutes(secret, days) {
         throw new HttpError(400, "Invalid inventory.");
       const previous = await Inventory.findOne({ serverId }).sort({ time: -1 }).lean();
       if (previous && time <= previous.time) return res.sendStatus(200);
+      const byId = new Map(previous?.items.map(item => [item.id, item]));
       const rows = items.map((row) =>
         compute(
           row,
-          previous?.items.find((p) => p.id === row.id),
+          byId.get(row.id),
           (time - previous?.time) / 1000,
         ),
       );
@@ -189,12 +190,13 @@ export function dockerRoutes(secret, days) {
     req.scope = { owner: req.userId, serverId: req.params.server };
     next();
   });
-  api.get("/:server", async (req, res) =>
-    res.json({
-      latest: await Inventory.findOne(req.scope).sort({ time: -1 }).lean(),
-      rules: await Watch.find(req.scope).limit(100).lean(),
-    }),
-  );
+  api.get("/:server", async (req, res) => {
+    const [latest, rules] = await Promise.all([
+      Inventory.findOne(req.scope).sort({ time: -1 }).lean(),
+      Watch.find(req.scope).limit(100).lean(),
+    ]);
+    res.json({ latest, rules });
+  });
   api.get("/:server/history/:container", async (req, res) => {
     const key = parse(cid, req.params.container);
     const hours = periods[parse(range, req.query.range)];

@@ -72,12 +72,12 @@ async function review(server, window, now) {
     .select("title detail")
     .limit(10);
   const projects = await Project.find({ owner: server.owner, servers: serverId }).distinct("_id");
-  const failures = await Run.countDocuments({
+  const failures = projects.length ? await Run.countDocuments({
     owner: server.owner,
     project: { $in: projects },
     status: "failed",
     start: { $gte: new Date(+now - day) },
-  });
+  }) : 0;
   if (failures >= 2)
     result.advice.push({
       key: "Repeated delivery failures",
@@ -105,7 +105,11 @@ export function analysisRoutes(secret) {
       .skip((page - 1) * 5)
       .limit(6);
     const records = [];
-    for (const s of servers.slice(0, 5)) records.push(await review(s, +window, now));
+    // At most two concurrent server reviews per page.
+    const pageServers = servers.slice(0, 5);
+    for (let i = 0; i < pageServers.length; i += 2) {
+      records.push(...await Promise.all(pageServers.slice(i, i + 2).map(s => review(s, +window, now))));
+    }
     const accounts = await Account.find({ owner, enabled: true }).select("account cache.advice").limit(10);
     const hidden = (
       await Acknowledgement.find({ owner }).sort({ createdAt: -1 }).select("key").limit(500)
