@@ -19,3 +19,30 @@
 @@ -1,1 +1,1 @@
 -1.1.0
 +1.1.1
+--- a/agent/cloudpulse-agent.service
++++ b/agent/cloudpulse-agent.service
+@@ -2,5 +2,7 @@
+ Description=CloudPulse monitoring agent
+ Wants=network-online.target
+ After=network-online.target
++StartLimitIntervalSec=300
++StartLimitBurst=5
+-
++
+ [Service]
+--- a/agent/services/api_client.py
++++ b/agent/services/api_client.py
+@@ -1,3 +1,4 @@
+ import json
++import random
+ import ssl
+ import time
+@@ -47,5 +48,6 @@
+                     raise
+-                if wait(max(2**attempt, error.retry_after)):
++                delay = max(2**attempt, error.retry_after)
++                if wait(delay + random.uniform(0, min(1, delay / 4))):
+                     raise DeliveryInterrupted from None
+-
++
+     def _send(self, request: Request) -> None:
