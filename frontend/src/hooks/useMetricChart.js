@@ -13,7 +13,9 @@ export function useMetricChart(serverId, range, connectionCount, readingCount) {
     const controller = new AbortController();
     const { signal } = controller;
     // A burst of live events triggers one request for the newest chart snapshot.
-    const timer = setTimeout(async () => {
+    let timer;
+    async function load() {
+      if (document.hidden) return;
       try {
         const data = await getMetricChart(serverId, range, signal);
         if (!signal.aborted) setResult({ key, data, error: "" });
@@ -27,9 +29,16 @@ export function useMetricChart(serverId, range, connectionCount, readingCount) {
           }));
         }
       }
-    }, 150);
+    }
+    function schedule() {
+      clearTimeout(timer);
+      if (!document.hidden) timer = setTimeout(load, 150);
+    }
+    document.addEventListener("visibilitychange", schedule);
+    schedule();
 
     return () => {
+      document.removeEventListener("visibilitychange", schedule);
       clearTimeout(timer);
       controller.abort();
     };

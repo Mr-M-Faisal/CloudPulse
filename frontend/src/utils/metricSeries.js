@@ -1,3 +1,7 @@
+function monotonic(current, previous) {
+  return Number.isFinite(current) && Number.isFinite(previous) && current >= previous;
+}
+
 export function buildChartSeries({ from, to, bucketMinutes, points }) {
   const width = bucketMinutes * 60_000;
   const first = Math.floor(Date.parse(from) / width) * width;
@@ -18,13 +22,13 @@ export function buildChartSeries({ from, to, bucketMinutes, points }) {
       receiveRate: null,
     };
 
-    if (point && previous && point.uptimeSeconds >= previous.uptimeSeconds) {
+    if (point && previous && monotonic(point.uptimeSeconds, previous.uptimeSeconds)) {
       const seconds = (Date.parse(point.sampleTime) - Date.parse(previous.sampleTime)) / 1000;
       if (seconds > 0) {
-        if (point.networkBytesSent >= previous.networkBytesSent) {
+        if (monotonic(point.networkBytesSent, previous.networkBytesSent)) {
           row.transmitRate = (point.networkBytesSent - previous.networkBytesSent) / seconds;
         }
-        if (point.networkBytesReceived >= previous.networkBytesReceived) {
+        if (monotonic(point.networkBytesReceived, previous.networkBytesReceived)) {
           row.receiveRate = (point.networkBytesReceived - previous.networkBytesReceived) / seconds;
         }
       }

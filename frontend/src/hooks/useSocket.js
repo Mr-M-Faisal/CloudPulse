@@ -17,6 +17,7 @@ export function useSocket() {
     let sessionExpired = false;
     let hasConnected = false;
     let retryTimer;
+    let failures = 0;
 
     const socket = createMetricSocket(async (authorize) => {
       try {
@@ -33,29 +34,31 @@ export function useSocket() {
     });
 
     function scheduleReconnect() {
-      clearTimeout(retryTimer);
+      if (retryTimer || sessionExpired || abort.signal.aborted || !navigator.onLine) return;
+      const delay = Math.min(30_000, 1000 * 2 ** Math.min(failures++, 5));
       retryTimer = setTimeout(() => {
-        if (!sessionExpired) socket.connect();
-      }, 3000);
+        retryTimer = undefined;
+        if (!sessionExpired && navigator.onLine && !socket.connected) socket.connect();
+      }, delay * (0.8 + Math.random() * 0.2));
     }
 
     socket.on("connect", () => {
       clearTimeout(retryTimer);
+      retryTimer = undefined;
+      failures = 0;
       setStatus("live");
       setConnectionCount((count) => count + 1);
       if (hasConnected) router.refresh();
       hasConnected = true;
     });
-    socket.on("connect_error", () => {
-      if (sessionExpired) return;
+    function reconnect() {
+      if (sessionExpired || socket.connected) return;
       setStatus("reconnecting");
-      if (!socket.active) scheduleReconnect();
-    });
-    socket.on("disconnect", (reason) => {
-      if (sessionExpired) return;
-      setStatus("reconnecting");
-      if (reason === "io server disconnect") scheduleReconnect();
-    });
+      scheduleReconnect();
+    }
+    window.addEventListener("online", reconnect);
+    socket.on("connect_error", reconnect);
+    socket.on("disconnect", reconnect);
     socket.on("metric:updated", (reading) => {
       setReadingsByServer((previous) => {
         const current = previous[reading.serverId];
@@ -82,6 +85,7 @@ export function useSocket() {
 
     socket.connect();
     return () => {
+      window.removeEventListener("online", reconnect);
       abort.abort();
       clearTimeout(retryTimer);
       socket.removeAllListeners();

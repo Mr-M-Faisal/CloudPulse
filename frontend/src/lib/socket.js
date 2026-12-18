@@ -5,6 +5,7 @@ export function createMetricSocket(auth) {
   const url = configuredUrl === "same-origin" ? window.location.origin : configuredUrl || "http://localhost:5000";
   return io(url, {
     autoConnect: false,
+    reconnection: false, // useSocket owns retries for both transport and ticket errors.
     auth,
     transports: ["websocket", "polling"],
     tryAllTransports: true,
