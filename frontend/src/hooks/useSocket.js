@@ -59,6 +59,7 @@ export function useSocket() {
     function resume() {
       if (document.hidden || sessionExpired) return;
       if (socket.connected) {
+        if (navigator.onLine) setStatus("live");
         setConnectionCount(count => count + 1);
         router.refresh();
         return;
@@ -68,11 +69,17 @@ export function useSocket() {
         reconnect();
       }
     }
+    function offline() {
+      clearTimeout(retryTimer);
+      retryTimer = undefined;
+      if (!sessionExpired) setStatus("reconnecting");
+    }
     function restorePage(event) {
       if (event.persisted) resume();
     }
     window.addEventListener("pageshow", restorePage);
     window.addEventListener("online", resume);
+    window.addEventListener("offline", offline);
     document.addEventListener("visibilitychange", resume);
     socket.on("connect_error", reconnect);
     socket.on("disconnect", reconnect);
@@ -104,6 +111,7 @@ export function useSocket() {
     return () => {
       window.removeEventListener("pageshow", restorePage);
       window.removeEventListener("online", resume);
+      window.removeEventListener("offline", offline);
       document.removeEventListener("visibilitychange", resume);
       abort.abort();
       clearTimeout(retryTimer);

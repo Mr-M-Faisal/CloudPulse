@@ -11,7 +11,7 @@ export async function readProtectedApi(path) {
   const response = await fetch(`${backendApiUrl()}${path}`, {
     headers: { cookie: `cloudpulse_session=${session.value}` },
     cache: "no-store",
-    signal: AbortSignal.timeout(5000),
+    signal: AbortSignal.timeout(20000),
   });
 
   if (response.status === 401) redirect("/login");

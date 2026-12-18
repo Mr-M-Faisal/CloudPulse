@@ -3,13 +3,17 @@
 import { useWorkspace, Skeleton } from "../workspace/UI";
 import { useState, useEffect } from "react";
 import { api, apiErrorMessage } from "@/lib/axios";
-import MetricChart from "@/components/charts/MetricChart";
+import dynamic from "next/dynamic";
+
+const MetricChart = dynamic(() => import("@/components/charts/MetricChart"), {
+  loading: () => <Skeleton large label="Loading chart" />,
+});
 
 export const fmt = (value) =>
   Number.isFinite(value) ? value.toLocaleString("en", { maximumFractionDigits: 2 }) : "—";
 export const date = (v) => (v ? new Date(v).toLocaleString() : "—");
 export const button = "action action-secondary";
-export function useData(path, interval = 0) {
+export function useData(path, interval = 0, showPlaceholder = true) {
   const { prefs, tick, toast } = useWorkspace();
   const revision = interval && prefs.refresh === "auto" ? 0 : tick;
   const [request, set] = useState({});
@@ -38,7 +42,7 @@ export function useData(path, interval = 0) {
       prefs.refresh === "auto" &&
       interval &&
       setInterval(() => {
-        if (!document.hidden) load();
+        if (!document.hidden && navigator.onLine) load();
       }, interval);
     return () => {
       abort.abort();
@@ -64,7 +68,7 @@ export function useData(path, interval = 0) {
   const current = path === request.path ? request : {};
   const feedback = (
     <>
-      {path && !current.data && !current.error && <Skeleton />}
+      {showPlaceholder && path && !current.data && !current.error && <Skeleton />}
       {(message || current.error) && (
         <p role="alert" className="text-danger">
           {message || current.error}{" "}
@@ -129,7 +133,7 @@ export function Table({ head, rows }) {
   const last = Math.ceil(rows.length / 12) - 1,
     page = Math.min(index, last);
   return (
-    <div role="region" tabIndex={0} aria-label={head.join(", ")} className="panel min-w-0 overflow-x-auto">
+    <div role="region" tabIndex={0} aria-label={head.join(", ")} className="panel min-w-0 overflow-x-auto overscroll-x-contain">
       <table className="w-full whitespace-nowrap text-left text-sm">
         <thead className="text-muted">
           <tr>
@@ -153,7 +157,7 @@ export function Table({ head, rows }) {
         </tbody>
       </table>
       {last > 0 && (
-        <div className="flex items-center gap-3 p-3">
+        <div className="sticky left-0 flex flex-wrap items-center gap-3 p-3">
           <button className={button} disabled={!page} onClick={() => setIndex(page - 1)}>
             Previous
           </button>

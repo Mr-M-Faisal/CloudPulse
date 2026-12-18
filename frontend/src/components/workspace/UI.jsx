@@ -62,17 +62,17 @@ export function Pin({ resource, label }) {
     </button>
   );
 }
-export function Export({ name, headers, rows }) {
+export function Export({ name, headers, rows, getRows, enabled = rows?.length }) {
   const { toast } = useWorkspace();
   return (
     <button
       type="button"
       className="cp-icon"
       title="Download CSV"
-      disabled={!rows.length}
+      disabled={!enabled}
       aria-label={"Export " + name + " CSV"}
       onClick={() => {
-        const url = URL.createObjectURL(new Blob([csv(headers, rows)], { type: "text/csv;charset=utf-8" }));
+        const url = URL.createObjectURL(new Blob([csv(headers, getRows ? getRows() : rows)], { type: "text/csv;charset=utf-8" }));
         const a = document.createElement("a");
         a.href = url;
         a.download = "cloudpulse-" + name.replace(/[^a-z0-9]+/gi, "-") + ".csv";

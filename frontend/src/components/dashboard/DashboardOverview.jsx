@@ -21,7 +21,7 @@ import { getServerStatus } from "../servers/ServerStatus";
 import { EventList } from "../layout/Navbar";
 import { Dialog, Pin, Stamp, useWorkspace } from "../workspace/UI";
 import Customize from "../workspace/Customize";
-import { incidentEvents, useResource } from "../workspace/resources";
+import { incidentEvents, useResource, useIncidents } from "../workspace/resources";
 
 function Summary({ rows }) {
   return (
@@ -108,7 +108,7 @@ export default function DashboardOverview({ servers }) {
   const offline = servers.filter((s) => status(s) === "offline"),
     online = servers.filter((s) => status(s) === "online");
   const monitors = useResource("/monitors"),
-    incidents = useResource("/incidents"),
+    incidents = useIncidents(),
     alerts = useResource("/alerts");
   const visible = (name) => !prefs.hidden.includes(name);
   const delivery = useResource(

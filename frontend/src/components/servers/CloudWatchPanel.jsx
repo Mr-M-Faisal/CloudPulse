@@ -1,10 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import MetricChart from "@/components/charts/MetricChart";
+import dynamic from "next/dynamic";
+import { Skeleton } from "../workspace/UI";
 import { api, apiErrorMessage } from "@/lib/axios";
 import { formatPercent } from "@/utils/metricFormat";
 
+const MetricChart = dynamic(() => import("@/components/charts/MetricChart"), {
+  loading: () => <Skeleton large label="Loading EC2 chart" />,
+});
 const series = [{ key: "cpuUsage", label: "EC2 CPU", color: "#ffbf80" }];
 
 export default function CloudWatchPanel({ serverId }) {

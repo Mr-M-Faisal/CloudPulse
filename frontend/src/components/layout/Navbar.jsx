@@ -33,7 +33,7 @@ import { useDashboardSocket } from "@/components/dashboard/DashboardSocketProvid
 import Brand from "./Brand";
 import { Workspace, Dialog, useWorkspace } from "../workspace/UI";
 import { normalize, choices } from "../workspace/preferences.mjs";
-import { incidentEvents, useResource } from "../workspace/resources";
+import { incidentEvents, useResource, IncidentProvider, useIncidents } from "../workspace/resources";
 
 export const sections = [
   ["Workspace", [["/dashboard", "Overview", LayoutDashboard]]],
@@ -115,6 +115,7 @@ function Rail({ path, small, close, count }) {
             {links.map(([href, label, Icon]) => (
               <Link
                 key={href}
+                prefetch={false}
                 href={href}
                 onClick={close}
                 aria-label={label}
@@ -133,9 +134,9 @@ function Rail({ path, small, close, count }) {
   );
 }
 function EventBell({ open, active, close }) {
-  const { prefs, save, tick } = useWorkspace();
+  const { prefs, save } = useWorkspace();
   const [filter, setFilter] = useState("All");
-  const { data, error } = useResource("/incidents", tick);
+  const { data, error } = useIncidents();
   const events = incidentEvents(data?.incidents);
   const unread = events.filter((e) => !prefs.read.includes(e.key));
   const mark = (keys) => save({ read: [...keys, ...prefs.read] });
@@ -268,7 +269,7 @@ function SearchPanel({ quick, close }) {
   }, [text]);
   const servers = useResource(!quick && "/servers"),
     monitors = useResource(!quick && "/monitors"),
-    incidents = useResource(!quick && "/incidents"),
+    incidents = useIncidents(),
     delivery = useResource(!quick && "/deployments");
   const host =
     servers.data?.servers?.find(
@@ -381,10 +382,13 @@ function Status() {
   return (
     <span
       className={"cp-connection " + (status === "live" ? "text-success" : "text-warning")}
+      role="status"
+      data-warning={status === "expired" || status === "reconnecting"}
       title="Dashboard socket connection"
     >
       <Activity size={16} />
-      {status === "live" ? "Connected" : status === "expired" ? "Session expired" : status}
+      {status === "live" ? "Connected" : status === "expired" ? "Session expired" :
+        status === "reconnecting" ? "Reconnecting · readings may be stale" : status}
     </span>
   );
 }
@@ -469,7 +473,7 @@ export default function Navbar({ children, user, theme }) {
     const delay = prefs.refresh === "auto" ? 60000 : Number(prefs.refresh) * 1000;
     if (!delay) return;
     const timer = setInterval(() => {
-      if (!document.hidden) refresh((i) => i + 1);
+      if (!document.hidden && navigator.onLine) refresh((i) => i + 1);
     }, delay);
     return () => clearInterval(timer);
   }, [prefs.refresh]);
@@ -496,6 +500,7 @@ export default function Navbar({ children, user, theme }) {
   const Icon = { dark: Moon, light: Sun, system: Monitor }[prefs.theme];
   return (
     <Workspace.Provider value={context}>
+      <IncidentProvider path={path}>
       <div
         className="cp"
         data-density={prefs.density}
@@ -521,7 +526,7 @@ export default function Navbar({ children, user, theme }) {
         </aside>
         <div className="min-w-0">
           <header className="cp-bar">
-            <button className="cp-icon cp-menu" aria-label="Open navigation" onClick={() => open("drawer")}>
+            <button className="cp-icon cp-menu" aria-label="Open navigation" aria-haspopup="dialog" aria-expanded={panel === "drawer"} onClick={() => open("drawer")}>
               <Menu size={19} />
             </button>
             <button
@@ -531,7 +536,7 @@ export default function Navbar({ children, user, theme }) {
             >
               <PanelLeft size={18} />
             </button>
-            <nav aria-label="Breadcrumb" className="cp-crumb">
+            <nav aria-label="Breadcrumb" className="cp-crumb" title={name || current?.[1]}>
               <Link href={current?.[0] || "/dashboard"}>{current?.[1]}</Link>
               {name && (
                 <>
@@ -605,6 +610,7 @@ export default function Navbar({ children, user, theme }) {
           <Dialog title={titles[panel]} drawer={panel === "drawer"} close={close}>
             {panel === "drawer" && (
               <div className="cp-mobile">
+                <button className="cp-option" onClick={() => open("theme")}><Icon size={17} /> Appearance</button>
                 <Rail path={path} close={close} />
               </div>
             )}
@@ -644,6 +650,7 @@ export default function Navbar({ children, user, theme }) {
           {message}
         </div>
       </div>
+    </IncidentProvider>
     </Workspace.Provider>
   );
 }
