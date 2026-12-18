@@ -1,0 +1,50 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { normalize, defaults, csv, formatTime } from "../src/components/workspace/preferences.mjs";
+import { trace, summarize } from "../src/components/charts/stats.mjs";
+
+test("Corrupt saved preferences fall back to a usable workspace", () => {
+  const p = normalize({
+    theme: "unsupported",
+    order: ["fleet", "fleet", "invalid"],
+    hidden: defaults.order,
+    refresh: "0",
+    pins: ["a", 1, "a"],
+    read: null,
+  });
+  assert.equal(p.theme, "dark");
+  assert.equal(p.refresh, "auto");
+  assert.equal(p.order[0], "fleet");
+  assert.equal(p.order.length, defaults.order.length);
+  assert.deepEqual(p.hidden, []);
+  assert.deepEqual(p.pins, ["a"]);
+  assert.deepEqual(p.read, []);
+});
+test("CSV protects string formulas, retains numeric signs and escapes separators", () => {
+  const result = csv(
+    ["Title", "Value"],
+    [
+      [" @SUM(1,2)", -1],
+      ['a"b', null],
+      ["=1", 0],
+    ],
+  );
+  assert.equal(result, '"Title","Value"\r\n"\' @SUM(1,2)","-1"\r\n"a""b",""\r\n"\'=1","0"');
+});
+test("Chart statistics preserve zero and skip gaps", () => {
+  assert.deepEqual(summarize([{ x: 2 }, { x: null }, { x: 0 }, {}], "x"), {
+    min: 0,
+    max: 2,
+    avg: 1,
+    last: 0,
+    count: 2,
+  });
+  assert.equal(summarize([{ x: null }], "x"), null);
+});
+test("Missing data begins a new path", () => {
+  assert.equal(trace([{ x: 12 }, { x: null }, { x: 0 }, { x: 8 }], "x").replace(/[^ML]/g, ""), "MML");
+});
+test("UTC preference applies a consistent clock", () => {
+  assert.equal(formatTime("2026-01-10T23:45:00Z", { zone: "UTC", clock: "24h" }, true), "23:45");
+  assert.equal(formatTime("bad", defaults), "—");
+});
