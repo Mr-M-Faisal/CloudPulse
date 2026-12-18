@@ -90,10 +90,10 @@ export default function Health() {
                   style={{
                     background:
                       "conic-gradient(" +
-                      (s.score < 60 ? "#ffab92" : "#83f3cf") +
+                      (s.score < 60 ? "var(--color-danger)" : "var(--color-success)") +
                       " " +
                       (s.score ?? 0) +
-                      "%, #30404c 0)",
+                      "%, var(--color-line) 0)",
                   }}
                 >
                   <span className="grid size-16 place-items-center rounded-full bg-surface text-2xl font-bold">

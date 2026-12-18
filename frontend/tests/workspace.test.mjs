@@ -3,6 +3,36 @@ import { buildChartSeries } from "../src/utils/metricSeries.js";
 import assert from "node:assert/strict";
 import { normalize, defaults, csv, formatTime } from "../src/components/workspace/preferences.mjs";
 import { trace, summarize } from "../src/components/charts/stats.mjs";
+import { accents, modes, initial, appearance, beforePaint } from "../src/components/workspace/appearance.mjs";
+import { runInNewContext } from "node:vm";
+
+test("Appearance normalization preserves legacy preferences and rejects unknown tokens", () => {
+  assert.deepEqual(appearance({ theme: "light" }), { theme: "light", accent: "mint" });
+  for (const input of [null, 0, "dark", { theme: "__proto__", accent: ["purple"] }]) {
+    assert.deepEqual(appearance(input), initial);
+  }
+  for (const theme of Object.keys(modes)) {
+    for (const accent of Object.keys(accents)) {
+      const pair = { theme, accent };
+      assert.deepEqual(appearance(normalize(pair)), pair);
+      const document = { documentElement: { dataset: { ...initial } } };
+      runInNewContext(beforePaint, { document, localStorage: { getItem: () => JSON.stringify(pair) } });
+      assert.deepEqual(document.documentElement.dataset, pair);
+    }
+  }
+});
+
+test("First paint tolerates blocked storage, corrupt JSON and untrusted cookie values", () => {
+  for (const getItem of [() => "{", () => { throw new Error("storage denied"); }]) {
+    const document = { documentElement: { dataset: { ...initial } }, cookie: "cp_look=amoled.rose" };
+    runInNewContext(beforePaint, { document, localStorage: { getItem } });
+    assert.deepEqual(document.documentElement.dataset, { theme: "amoled", accent: "rose" });
+    document.cookie = "cp_look=constructor.unsupported";
+    document.documentElement.dataset = { ...initial };
+    runInNewContext(beforePaint, { document, localStorage: { getItem } });
+    assert.deepEqual(document.documentElement.dataset, initial);
+  }
+});
 
 test("Corrupt saved preferences fall back to a usable workspace", () => {
   const p = normalize({

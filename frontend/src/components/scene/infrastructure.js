@@ -137,12 +137,16 @@ function buildInfrastructure() {
   return { stage: orbit, setSeparation };
 }
 
-export function mountInfrastructure(canvas, { onContextLost, onContextRestored }) {
-  const context = canvas.getContext("webgl2", { alpha: true, antialias: true });
+export function mountInfrastructure(canvas, { context, quality, onContextLost, onContextRestored, onSlow }) {
   if (!context) return null;
 
   const renderer = new WebGLRenderer({ canvas, context, alpha: true, antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+  const ratios = [1, 1.35, 1.75];
+  let slowFrames = 0;
+  function applyQuality() {
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, ratios[quality]));
+  }
+  applyQuality();
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.34;
   renderer.setClearColor(0x000000, 0);
@@ -200,8 +204,20 @@ export function mountInfrastructure(canvas, { onContextLost, onContextRestored }
 
   function animate(time) {
     frame = 0;
+    if (!visible || document.hidden || context.isContextLost()) return;
+    // Only sustained slow rotation can lower quality. Exclude user gestures and scrolling.
+    const elapsed = previousTime === null ? 0 : time - previousTime;
+    if (spinning && !dragging && !turn && time >= scrollingUntil && separation === targetSeparation) {
+      slowFrames = elapsed > (quality ? 55 : 110) ? slowFrames + 1 : 0;
+      if (slowFrames >= 24) {
+        if (!quality) return onSlow();
+        quality--;
+        slowFrames = 0;
+        applyQuality();
+      }
+    }
     // Leave time for page compositing while scrolling. Preserve elapsed rotation time.
-    if (time < scrollingUntil && previousTime !== null && time - previousTime < 32 &&
+    if (previousTime !== null && elapsed < (time < scrollingUntil ? 48 : [40, 30, 15][quality]) &&
         spinning && !dragging && !turn && separation === targetSeparation) {
       schedule();
       return;
@@ -228,6 +244,12 @@ export function mountInfrastructure(canvas, { onContextLost, onContextRestored }
 
   function resume() {
     previousTime = null;
+    slowFrames = 0;
+    if (!visible || document.hidden) {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      return;
+    }
     schedule();
   }
 
