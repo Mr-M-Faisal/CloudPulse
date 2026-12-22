@@ -12,26 +12,26 @@
     "test": "node --test"
   },
   "dependencies": {
-    "@aws-sdk/client-cloudwatch": "^3.1190.0",
-    "@aws-sdk/client-codebuild": "^3.1193.0",
-    "@aws-sdk/client-codepipeline": "^3.1193.0",
-    "@aws-sdk/client-cost-explorer": "^3.1193.0",
-    "@aws-sdk/client-ec2": "^3.1193.0",
-    "@aws-sdk/client-sts": "^3.1193.0",
+    "@aws-sdk/client-cloudwatch": "^3.1194.0",
+    "@aws-sdk/client-codebuild": "^3.1194.0",
+    "@aws-sdk/client-codepipeline": "^3.1194.0",
+    "@aws-sdk/client-cost-explorer": "^3.1194.0",
+    "@aws-sdk/client-ec2": "^3.1194.0",
+    "@aws-sdk/client-sts": "^3.1194.0",
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.5",
     "express": "^5.1.0",
     "express-rate-limit": "^8.7.6",
     "ipaddr.js": "^2.5.0",
     "jsonwebtoken": "^9.0.3",
-    "mongoose": "^9.13.5",
+    "mongoose": "^9.13.6",
     "node-cron": "^4.6.0",
-    "nodemailer": "^10.6.7",
+    "nodemailer": "^10.6.8",
     "socket.io": "^4.8.4",
     "zod": "^4.0.0"
   },
   "devDependencies": {
-    "smtp-server": "^3.21.12",
+    "smtp-server": "^3.22.1",
     "socket.io-client": "^4.8.4"
   },
   "overrides": {
